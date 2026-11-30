@@ -10,6 +10,8 @@ import android.os.Process
 import android.provider.Settings
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
+import android.content.pm.PackageManager
+import android.os.Build
 
 class AppBlockerModule : Module() {
     override fun definition() = ModuleDefinition {
@@ -82,6 +84,38 @@ class AppBlockerModule : Module() {
                         }
                 context.startActivity(intent)
             }
+        }
+
+        AsyncFunction("getInstalledApps") {
+            val context = appContext.reactContext ?: return@AsyncFunction emptyList<Map<String, String>>()
+            val pm = context.packageManager
+
+            val launcherIntent = Intent(Intent.ACTION_MAIN, null).apply {
+                addCategory(Intent.CATEGORY_LAUNCHER)
+            }
+
+            val resolveInfos = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                pm.queryIntentActivities(
+                    launcherIntent,
+                    PackageManager.ResolveInfoFlags.of(0L)
+                )
+            } else {
+                pm.queryIntentActivities(launcherIntent, 0)
+            }
+
+            val seenPackages = HashSet<String>()
+            resolveInfos.mapNotNull { resolveInfo ->
+                val packageName = resolveInfo.activityInfo?.packageName ?: return@mapNotNull null
+                if(packageName == context.packageName || !seenPackages.add(packageName)) {
+                    return@mapNotNull null
+                }
+                val appName = resolveInfo.loadLabel(pm)?.toString() ?: packageName
+                mapOf(
+                    "packageName" to packageName,
+                    "appName" to appName
+                )
+            }
+                .sortedBy { it["appName"]?.lowercase() }
         }
     }
 }
