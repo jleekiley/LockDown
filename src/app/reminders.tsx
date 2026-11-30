@@ -1,8 +1,9 @@
 import DateTimePicker from "@expo/ui/community/datetime-picker";
-import { asc, desc, eq } from "drizzle-orm";
+import { asc, desc, eq, isNotNull, Name } from "drizzle-orm";
 import { useLiveQuery } from "drizzle-orm/expo-sqlite";
 import { Checkbox } from "expo-checkbox";
 import * as Notifications from "expo-notifications";
+import { reset } from "expo-router/build/react-navigation/routers/CommonActions";
 import { useEffect, useState } from "react";
 import {
   Alert,
@@ -80,7 +81,6 @@ function CreateReminder(
   storeRem(added_reminder);
 }
 
-
 class Reminder_class {
   name: string;
   date: Date;
@@ -125,7 +125,7 @@ Notifications.setNotificationHandler({
 
 async function clearRemList() {
   try {
-    await db.delete(reminders);
+    await db.delete(reminders).where(isNotNull(reminders.id));
   } catch (error) {
     console.error(error);
   }
@@ -145,8 +145,10 @@ export default function NotificationsTab() {
   const { data: notifList } = useLiveQuery(
     db.select().from(reminders).orderBy(asc(reminders.date)),
   );
+  const [saveMode, setSaveMode] = useState("new");
   const curr = new Date();
   const theme = useTheme();
+  const [editID, setID] = useState(0);
   const [repeats, setRepeat] = useState(false);
   const [repeatList, resetList] = useState(Array(7).fill(false));
   const [popup, setPopup] = useState(false);
@@ -157,6 +159,29 @@ export default function NotificationsTab() {
   const [modalVisible, setModalVisible] = useState(false);
   const [dateVisible, setDateVisible] = useState(false);
   const [clockVisible, setClockVisible] = useState(false);
+  //used to get an existing reminders info from the db and store it in local variables
+  async function getItemInfo(id: number) {
+    const [storedInfo] = await db.select
+      ({ name: reminders.name, 
+        date: reminders.date, 
+        time: reminders.time,
+        repeats: reminders.repeating,
+        list: reminders.repeatList
+      }).from(reminders).where(eq(reminders.id, id));
+    setName(storedInfo?.name);
+    setMonthDate(storedInfo?.date);
+    setSelectedTime(storedInfo?.time);
+    setRepeat(storedInfo?.repeats);
+    resetList(storedInfo?.list);
+    setID(id);
+  }
+  async function editItem(id: number) {
+    await db
+      .update(reminders)
+      .set({
+        name: name, date: monthDate, time: selectedTime, repeating: repeats, repeatList: repeatList
+      }).where(eq(reminders.id, id));
+  }
   /*
   useEffect(() => {
     // 2. Request permissions on component mount
@@ -178,7 +203,7 @@ export default function NotificationsTab() {
     }
   }*/
   return (
-    <View style={[styles.container, { backgroundColor: theme.background }]}>
+    <ThemedView style={[styles.container, { backgroundColor: theme.background }]}>
       {!popup && (
         <ThemedView style={styles.resetButton}>
           <Pressable
@@ -187,7 +212,7 @@ export default function NotificationsTab() {
               clearRemList();
             }}
             //determines look of the button
-            style={({ pressed }) => [styles.button, { backgroundColor: "#4f6eb7" }]}
+            style={({ pressed }) => [styles.button, { backgroundColor: theme.primary, paddingVertical: 16}]}
           >
             {({ pressed }) => <Text style={styles.buttonText}>Clear ALL</Text>}
           </Pressable>
@@ -199,12 +224,13 @@ export default function NotificationsTab() {
           <Pressable
             //what happens when the button is pressed
             onPress={() => {
+              setSaveMode("new");
               setModalVisible(true);
             }}
             //determines look of the button
-            style={({ pressed }) => [styles.button, { backgroundColor: "#4f6eb7" }]}
+            style={({ pressed }) => [styles.button, { backgroundColor: theme.primary, paddingVertical: 16}]}
           >
-            {({ pressed }) => <Text style={styles.buttonText}>New Reminder</Text>}
+            {({ pressed }) => <Text style={styles.buttonText}>+  New Reminder</Text>}
           </Pressable>
         </ThemedView>
       )}
@@ -216,10 +242,14 @@ export default function NotificationsTab() {
         title="Create Reminder"
         onClose={() => setModalVisible(false)}
         onSave={() => {
-          // Save the new reminder to the database
-          const weekday = monthDate.getDay();
-          //creates a reminder class object locally, and adds reminder to the database
-          CreateReminder(name, monthDate, weekday, selectedTime, repeats, repeatList);
+          if (saveMode === "new"){
+            // Save the new reminder to the database
+            const weekday = monthDate.getDay();
+            //creates a reminder class object locally, and adds reminder to the database
+            CreateReminder(name, monthDate, weekday, selectedTime, repeats, repeatList);
+          } else{
+            editItem(editID);
+          }
           setName("");
           setMonthDate(curr);
           setSelectedTime(curr);
@@ -237,24 +267,141 @@ export default function NotificationsTab() {
             setName(title);
           }}
         />
-        <View
+        <ThemedView
           style={{
             flexDirection: "row",
             alignItems: "center",
+            columnGap: 10,
           }}
         >
           {/* Button to open date selection */}
-          <Button
-            title={`Remind me on: ${(monthDate.getMonth() + 1)}/${monthDate.getDate()}`}
-            onPress={() => setDateVisible(true)}
-          />
-          <Button
-            title={`AT: ${selectedTime.toLocaleTimeString('en-US',{ hour: '2-digit', minute: '2-digit', hour12: true})}`}
-            onPress={() => setClockVisible(true)}
-          />
-        </View>
+          <Pressable
+            onPress={() => {
+              setDateVisible(true);
+            }}
+            style={({ pressed }) => [styles.button, { backgroundColor: theme.primary }]}
+          >
+            {({ pressed }) => (
+              <Text style={styles.buttonText}>
+                {`Remind me on: ${monthDate.getMonth() + 1}/${monthDate.getDate()}`}
+              </Text>
+            )}
+          </Pressable>
+
+          <Pressable
+            onPress={() => {
+              setClockVisible(true);
+            }}
+            style={({ pressed }) => [styles.button, { backgroundColor: theme.primary }]}
+          >
+            {({ pressed }) => (
+              <Text style={styles.buttonText}>
+                {`AT: ${selectedTime.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", hour12: true })}`}
+              </Text>
+            )}
+          </Pressable>
+        </ThemedView>
+        <ThemedView style={styles.button}>
+          <Pressable
+            onPress={() => {
+              setRepeat(!repeats);
+              if (!repeats) {
+                resetList(Array(7).fill(false));
+              }
+            }}
+          >
+            <Text
+              style={[
+                styles.button,
+                {
+                  color: theme.text,
+                  backgroundColor: !repeats ? "red" : "green",
+                  alignSelf: "center",
+                },
+              ]}
+            >
+              {!repeats ? "Does not repeat" : "Repeats on:"}
+            </Text>
+          </Pressable>
+        </ThemedView>
+
+        {repeats && (
+          <ThemedView style={styles.rowContainer}>
+            <Pressable
+              onPress={() => (repeatList[0] = !repeatList[0])}
+              style={({ pressed }) => [
+                styles.roundButton,
+                { backgroundColor: pressed || repeatList[0] ? "green" : theme.backgroundSelected},
+              ]}
+            >
+              <Text style={[styles.roundButton, { color: theme.text }]}>Sun</Text>
+            </Pressable>
+
+            <Pressable
+              onPress={() => (repeatList[1] = !repeatList[1])}
+              style={({ pressed }) => [
+                styles.roundButton,
+                { backgroundColor: pressed || repeatList[1] ? "green" : theme.backgroundSelected },
+              ]}
+            >
+              <Text style={[styles.roundButton, { color: theme.text }]}>Mon</Text>
+            </Pressable>
+
+            <Pressable
+              onPress={() => (repeatList[2] = !repeatList[2])}
+              style={({ pressed }) => [
+                styles.roundButton,
+                { backgroundColor: pressed || repeatList[2] ? "green" : theme.backgroundSelected },
+              ]}
+            >
+              <Text style={[styles.roundButton, { color: theme.text }]}>Tue</Text>
+            </Pressable>
+
+            <Pressable
+              onPress={() => (repeatList[3] = !repeatList[3])}
+              style={({ pressed }) => [
+                styles.roundButton,
+
+                //apply borders to all buttons
+                { backgroundColor: pressed || repeatList[3] ? "green" : theme.backgroundSelected, borderColor: "black", borderWidth: 2 },
+              ]}
+            >
+              <Text style={[styles.roundButton, { color: theme.text }]}>Wed</Text>
+            </Pressable>
+
+            <Pressable
+              onPress={() => (repeatList[4] = !repeatList[4])}
+              style={({ pressed }) => [
+                styles.roundButton,
+                { backgroundColor: pressed || repeatList[4] ? "green" : theme.backgroundSelected },
+              ]}
+            >
+              <Text style={[styles.roundButton, { color: theme.text }]}>Thu</Text>
+            </Pressable>
+
+            <Pressable
+              onPress={() => (repeatList[5] = !repeatList[5])}
+              style={({ pressed }) => [
+                styles.roundButton,
+                { backgroundColor: pressed || repeatList[5] ? "green" : theme.backgroundSelected },
+              ]}
+            >
+              <Text style={[styles.roundButton, { color: theme.text }]}>Fri</Text>
+            </Pressable>
+
+            <Pressable
+              onPress={() => (repeatList[6] = !repeatList[6])}
+              style={({ pressed }) => [
+                styles.roundButton,
+                { backgroundColor: pressed || repeatList[6] ? "green" : theme.backgroundSelected },
+              ]}
+            >
+              <Text style={[styles.roundButton, { color: theme.text }]}>Sat</Text>
+            </Pressable>
+          </ThemedView>
+        )}
         {/* Reminder Time Input */}
-          {clockVisible && (
+        {clockVisible && (
           <DateTimePicker
             mode="time"
             value={selectedTime}
@@ -267,7 +414,7 @@ export default function NotificationsTab() {
             onDismiss={() => setClockVisible(false)}
             positiveButton={{ label: "Set" }}
           />
-          )}
+        )}
         {dateVisible && (
           <DateTimePicker
             mode="date"
@@ -288,214 +435,25 @@ export default function NotificationsTab() {
         keyExtractor={(item: Reminder) => item.name}
         itemLayoutAnimation={LinearTransition.delay(50)}
         contentContainerStyle={{
-          paddingTop:  useSafeAreaInsets().top + 10,
+          paddingTop: useSafeAreaInsets().top + 10,
           paddingHorizontal: 16,
           gap: 8,
         }}
         ListEmptyComponent={<ThemedText>No Reminders Yet.</ThemedText>}
-        renderItem={({ item }) => 
-        <ListItem 
-          title={item.name} 
-          subtitle={`${(item.date).getMonth() + 1}/${(item.date).getDate()} 
-${selectedTime.toLocaleTimeString('en-US',{ hour: '2-digit', minute: '2-digit', hour12: true})}`}
-          onPress={() => {}} />}
-          
+        renderItem={({ item }) => (
+          <ListItem
+            title={item.name}
+            subtitle={`${item.date.getMonth() + 1}/${(item.date).getDate()}\n${item.time.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", hour12: true })}`}
+            //on press of the big item should allow editing
+            onPress={() => {getItemInfo(item.id);
+              setSaveMode("edit");
+              setModalVisible(true);
+            }}
+            //should have a trash/dismiss check
+          />
+        )}
       ></Animated.FlatList>
-
-      {popup && (
-        //popup box and general styling
-        <KeyboardAvoidingView style={[styles.popup, { backgroundColor: theme.backgroundElement }]}>
-          {/*popup line specific styling*/}
-          <View style={[styles.closeButton, { backgroundColor: theme.backgroundElement }]}>
-            <Pressable onPress={() => setPopup(false)}>
-              <Text style={[styles.roundButton, { color: theme.text, backgroundColor: "red" }]}>
-                X
-              </Text>
-            </Pressable>
-          </View>
-          {/**first line of popup*/}
-          <View
-            style={[
-              styles.rowPop,
-              {
-                backgroundColor: theme.backgroundElement,
-                flexDirection: "row",
-                alignItems: "center",
-              },
-            ]}
-          >
-            <Text style={[styles.buttonText, { color: theme.text }]}>Reminder name:</Text>
-            <TextInput
-              placeholder="Enter reminder name"
-              placeholderTextColor={theme.text}
-              onChangeText={(newText) => setName(newText)}
-              defaultValue={name}
-              style={[styles.defaultText, { borderColor: theme.text, color: theme.text }]}
-            />
-          </View>
-          {/*second line of popup, may remove*/}
-          <View
-            style={[
-              styles.rowPop,
-              {
-                backgroundColor: theme.backgroundElement,
-                flexDirection: "row",
-                alignItems: "center",
-              },
-            ]}
-          >
-            <Text style={[styles.buttonText, { color: theme.text }]}>Course Name:</Text>
-            <TextInput
-              placeholder="Enter course name"
-              placeholderTextColor={theme.text}
-              onChangeText={(newText) => setCourse(newText)}
-              defaultValue={course}
-              style={[styles.defaultText, { borderColor: theme.text, color: theme.text }]}
-            />
-          </View>
-          {/*third line of popup, time*/}
-          
-          {/*fourth line of popup, date*/}
-          
-          {/*fifth line of popup*/}
-          <View
-            style={[
-              styles.rowPop,
-              {
-                backgroundColor: theme.backgroundElement,
-                flexDirection: "column",
-                alignItems: "center",
-              },
-            ]}
-          >
-            {/**this one should add another row of 7 buttons representing days
-             *so we know what days of the week it repeats on
-             */}
-            <Pressable onPress={() => setRepeat(!repeats)}>
-              <Text
-                style={[
-                  styles.roundButton,
-                  { color: theme.text, backgroundColor: !repeats ? "red" : "blue" },
-                ]}
-              >
-                {!repeats ? "Does not repeat" : "Repeats on:"}
-              </Text>
-            </Pressable>
-            {repeats && (
-              <View
-                style={[
-                  styles.rowPop,
-                  {
-                    backgroundColor: theme.backgroundElement,
-                    flexDirection: "row",
-                    alignItems: "center",
-                  },
-                ]}
-              >
-                <Pressable onPress={() => (repeatList[0] = !repeatList[0])}>
-                  <Text
-                    style={[
-                      styles.roundButton,
-                      { color: theme.text, backgroundColor: repeatList[0] ? "green" : "grey" },
-                    ]}
-                  >
-                    Sun
-                  </Text>
-                </Pressable>
-                <Pressable onPress={() => (repeatList[1] = !repeatList[1])}>
-                  <Text
-                    style={[
-                      styles.roundButton,
-                      { color: theme.text, backgroundColor: repeatList[1] ? "green" : "grey" },
-                    ]}
-                  >
-                    Mon
-                  </Text>
-                </Pressable>
-                <Pressable onPress={() => (repeatList[2] = !repeatList[2])}>
-                  <Text
-                    style={[
-                      styles.roundButton,
-                      { color: theme.text, backgroundColor: repeatList[2] ? "green" : "grey" },
-                    ]}
-                  >
-                    Tue
-                  </Text>
-                </Pressable>
-                <Pressable onPress={() => (repeatList[3] = !repeatList[3])}>
-                  <Text
-                    style={[
-                      styles.roundButton,
-                      { color: theme.text, backgroundColor: repeatList[3] ? "green" : "grey" },
-                    ]}
-                  >
-                    Wed
-                  </Text>
-                </Pressable>
-                <Pressable onPress={() => (repeatList[4] = !repeatList[4])}>
-                  <Text
-                    style={[
-                      styles.roundButton,
-                      { color: theme.text, backgroundColor: repeatList[4] ? "green" : "grey" },
-                    ]}
-                  >
-                    Thu
-                  </Text>
-                </Pressable>
-                <Pressable onPress={() => (repeatList[5] = !repeatList[5])}>
-                  <Text
-                    style={[
-                      styles.roundButton,
-                      { color: theme.text, backgroundColor: repeatList[5] ? "green" : "grey" },
-                    ]}
-                  >
-                    Fri
-                  </Text>
-                </Pressable>
-                <Pressable
-                  onPress={() => {
-                    repeatList[6] = !repeatList[6];
-                  }}
-                >
-                  <Text
-                    style={[
-                      styles.roundButton,
-                      { color: theme.text, backgroundColor: repeatList[6] ? "green" : "grey" },
-                    ]}
-                  >
-                    Sat
-                  </Text>
-                </Pressable>
-              </View>
-            )}
-          </View>
-          {/**should be bottom of box to finally add the reminder using user info */}
-          <View>
-            {/*button to actually use input*/}
-            <Pressable
-              //what happens when the button is pressed
-              onPress={() => {
-                const today = monthDate.getDay();
-                //creates a reminder class object locally, and adds reminder to the database
-                CreateReminder(name, monthDate, today, selectedTime, repeats, repeatList);
-              }} //determines look of the button
-              style={({ pressed }) => [styles.button, { backgroundColor: "#4f6eb7" }]}
-            >
-              {({ pressed }) => <Text style={styles.buttonText}>"Create Reminder"</Text>}
-            </Pressable>
-          </View>
-
-          {/**closes popup view bracket*/}
-        </KeyboardAvoidingView>
-      )}
-      {/**
-      *<ScrollView>
-        <Text style={[styles.buttonText, {color: theme.text}]}>
-          hi
-        </Text>
-      </ScrollView>
-      */}
-    </View>
+    </ThemedView>
   );
 }
 
@@ -544,7 +502,7 @@ const styles = StyleSheet.create({
   },
   roundButton: {
     paddingVertical: 4,
-    paddingHorizontal: 10,
+    paddingHorizontal: 6,
     borderRadius: 100,
   },
   closeButton: {
@@ -561,7 +519,8 @@ const styles = StyleSheet.create({
   rowContainer: {
     flex: 1,
     flexDirection: "row",
-    alignItems: "center",
+    alignItems: "flex-start",
+    columnGap: 4,
   },
   defaultText: {
     height: 40,
