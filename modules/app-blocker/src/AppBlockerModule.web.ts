@@ -1,6 +1,24 @@
-import { registerWebModule, NativeModule } from 'expo';
+import { NativeModule, registerWebModule } from "expo";
+import type { InstalledApp } from "./AppBlocker.types";
 
-// AppBlockerModule is not available on the web platform.
-class AppBlockerModule extends NativeModule<{}> {}
+class AppBlockerModule extends NativeModule<Record<string, never>> {
+  hasUsagePermission(): boolean {
+    return false;
+  }
+  requestUsagePermission(): void {}
+  hasOverlayPermission(): boolean {
+    return false;
+  }
+  requestOverlayPermission(): void {}
+  setBlockedApps(_packageNames: string[]): void {}
+  startLockdown(): void {}
+  stopLockdown(): void {}
+  isLockdownActive(): boolean {
+    return false;
+  }
+  async getInstalledApps(): Promise<InstalledApp[]> {
+    return [];
+  }
+}
 
-export default registerWebModule(AppBlockerModule, 'AppBlockerModule');
+export default registerWebModule(AppBlockerModule, "AppBlockerModule");

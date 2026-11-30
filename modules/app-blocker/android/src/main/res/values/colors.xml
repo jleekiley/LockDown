@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="app_blocker_background">#F7F8FA</color>
+    <color name="app_blocker_card">#ECEEF2</color>
+    <color name="app_blocker_text">#11181C</color>
+    <color name="app_blocker_text_secondary">#687076</color>
+    <color name="app_blocker_primary">#A21191</color>
+</resources>
