@@ -1,61 +1,150 @@
-import { StyleSheet, FlatList, ActivityIndicator, Text } from "react-native";
-import { db } from "@/db/client";
+import { asc, desc } from "drizzle-orm";
+import { useLiveQuery } from "drizzle-orm/expo-sqlite";
+import { router } from "expo-router";
+import { useEffect, useState } from "react";
+import { AppState, Platform, Pressable, StyleSheet } from "react-native";
 import Animated, { LinearTransition } from "react-native-reanimated";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import BlockerModal from "@/components/blocker-modal";
+import { ListItem } from "@/components/list-item";
 import { ThemedText } from "@/components/themed-text";
 import { ThemedView } from "@/components/themed-view";
-import { goals } from "@/db/schema";
-import {useState,useEffect} from 'react';
-import { useLiveQuery } from "drizzle-orm/expo-sqlite";
-import { asc,desc } from "drizzle-orm";
-import { Assignment } from "@/db/schema";
-import { assignments } from "@/db/schema";
-import { ListItem } from "@/components/list-item";
-import { Goal } from "@/db/schema";
-import Checkbox from "expo-checkbox";
-import { View } from "react-native";
-import { navigate } from "expo-router/build/global-state/router";
-import { view } from "drizzle-orm/sqlite-core";
-
-
-export function header(type: any){
-  return(
-    <view><text>{type}</text></view>
-  );
-} 
-
+import { useTheme } from "@/constants/theme";
+import { db } from "@/db/client";
+import type { Assignment, Goal } from "@/db/schema";
+import { assignments, blockedApps, goals } from "@/db/schema";
+import {
+  hasOverlayPermission,
+  hasUsagePermission,
+  isLockdownActive,
+  setBlockedApps,
+  startLockdown,
+  stopLockdown,
+} from "@/modules/app-blocker";
 
 export default function Index() {
-  const {data: goallist} = useLiveQuery(
-    db.select().from(goals).orderBy(asc(goals.complete),desc(goals.title))
-    )
-  const {data: assignmentlist} = useLiveQuery(
-    db.select().from(assignments).orderBy(desc(assignments.dueDate),desc(assignments.title))
-    )
-  return(
+  const insets = useSafeAreaInsets();
+  const theme = useTheme();
+  const isAndroid = Platform.OS === "android";
 
-    <>
-    <ThemedView style = {[styles.container]}>
-      <ThemedText style = {[styles.title]}>Welcome to Lockdown</ThemedText>
-    </ThemedView>
-    <ThemedView style={[styles.list]}>
-      <Animated.FlatList
-        data={assignmentlist}
-        keyExtractor={(item: Assignment) => item.id.toString()}
-        itemLayoutAnimation={LinearTransition.delay(50)}
-        ListEmptyComponent={<ThemedText>No assignments found.</ThemedText>}
-        renderItem={({ item }) => (
-          <ListItem
-            style ={[styles.bubble]}
-            title={item.title}   
-            subtitle={`Due: ${item.dueDate ? new Date(item.dueDate).toLocaleString() : "No due date"}`}
-            onPress={() => { 
-                navigate('/assignments')
-              } }
-          ></ListItem>  
+  const { data: goallist } = useLiveQuery(
+    db.select().from(goals).orderBy(asc(goals.complete), desc(goals.title)),
+  );
+  const { data: assignmentlist } = useLiveQuery(
+    db
+      .select()
+      .from(assignments)
+      .orderBy(desc(assignments.dueDate), desc(assignments.title)),
+  );
+  const { data: blockedAppsList } = useLiveQuery(db.select().from(blockedApps));
+
+  const [lockdownActive, setLockdownActive] = useState(false);
+  const [modalVisible, setModalVisible] = useState(false);
+
+  const enabledPackages = (blockedAppsList ?? [])
+    .filter((row) => row.enabled)
+    .map((row) => row.packageName);
+
+  useEffect(() => {
+    if (!isAndroid) {
+      return;
+    }
+
+    setLockdownActive(isLockdownActive());
+
+    const subscription = AppState.addEventListener("change", (state) => {
+      if (state === "active") {
+        setLockdownActive(isLockdownActive());
+      }
+    });
+
+    return () => {
+      subscription.remove();
+    };
+  }, [isAndroid]);
+
+  const handleToggleLockdown = () => {
+    if (!isAndroid) {
+      setModalVisible(true);
+      return;
+    }
+
+    if (lockdownActive) {
+      stopLockdown();
+      setLockdownActive(false);
+      return;
+    }
+
+    if (
+      !hasUsagePermission() ||
+      !hasOverlayPermission() ||
+      enabledPackages.length === 0
+    ) {
+      setModalVisible(true);
+      return;
+    }
+
+    setBlockedApps(enabledPackages);
+    startLockdown();
+    setLockdownActive(true);
+  };
+
+  return (
+    <ThemedView style={[styles.container, { paddingTop: insets.top + 10 }]}>
+      <ThemedText style={styles.title}>Welcome to Lockdown</ThemedText>
+
+      <ThemedView type="backgroundElement" style={styles.lockdownCard}>
+        <Pressable
+          onPress={() => setModalVisible(true)}
+          style={styles.lockdownInfo}
+          hitSlop={4}
+        >
+          <ThemedText style={styles.lockdownTitle}>Lockdown Mode</ThemedText>
+          <ThemedText type="small" themeColor="textSecondary">
+            {!isAndroid
+              ? "Not functional on iOS yet."
+              : lockdownActive
+                ? `Active • Blocking ${enabledPackages.length} app${enabledPackages.length === 1 ? "" : "s"}`
+                : `${enabledPackages.length} blocked app${enabledPackages.length === 1 ? "" : "s"} • Tap to configure`}
+          </ThemedText>
+        </Pressable>
+        {isAndroid && (
+          <Pressable
+            onPress={handleToggleLockdown}
+            hitSlop={8}
+            style={[
+              styles.lockdownButton,
+              { backgroundColor: lockdownActive ? "#e53935" : theme.primary },
+            ]}
+          >
+            <ThemedText type="smallBold" themeColor="onPrimary">
+              {lockdownActive ? "Stop" : "Start"}
+            </ThemedText>
+          </Pressable>
         )}
-        ListHeaderComponent={()=><ThemedText>Assignments:</ThemedText>}
-      ></Animated.FlatList>
-    </ThemedView><ThemedView style={[styles.list]}>
+      </ThemedView>
+
+      <ThemedView style={styles.list}>
+        <Animated.FlatList
+          data={assignmentlist}
+          keyExtractor={(item: Assignment) => item.id.toString()}
+          itemLayoutAnimation={LinearTransition.delay(50)}
+          ListEmptyComponent={<ThemedText>No assignments found.</ThemedText>}
+          renderItem={({ item }) => (
+            <ListItem
+              style={styles.bubble}
+              title={item.title}
+              subtitle={`Due: ${item.dueDate ? new Date(item.dueDate).toLocaleString() : "No due date"}`}
+              onPress={() => {
+                router.navigate("/assignments");
+              }}
+            />
+          )}
+          ListHeaderComponent={() => <ThemedText>Assignments:</ThemedText>}
+        />
+      </ThemedView>
+
+      <ThemedView style={styles.list}>
         <Animated.FlatList
           data={goallist}
           keyExtractor={(item: Goal) => item.id.toString()}
@@ -63,50 +152,69 @@ export default function Index() {
           ListEmptyComponent={<ThemedText>No goals found.</ThemedText>}
           renderItem={({ item }) => (
             <ListItem
-              style ={[styles.bubble]}
+              style={styles.bubble}
               title={item.title}
               subtitle={item.description}
-              onPress={() => { 
-                navigate('/goals')
-              } } />
+              onPress={() => {
+                router.navigate("/goals");
+              }}
+            />
           )}
-          ListHeaderComponent={()=><ThemedText>Goals:</ThemedText>}
-        ></Animated.FlatList>
-      </ThemedView></>
+          ListHeaderComponent={() => <ThemedText>Goals:</ThemedText>}
+        />
+      </ThemedView>
 
-            
-   )
+      <BlockerModal
+        visible={modalVisible}
+        onClose={() => {
+          setModalVisible(false);
+          if (isAndroid) {
+            setLockdownActive(isLockdownActive());
+          }
+        }}
+      />
+    </ThemedView>
+  );
 }
+
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  list:
-  {
-    flex: 1,
-
+    paddingHorizontal: 16,
+    gap: 12,
   },
   title: {
-    height: "50%",
-    alignItems: "center",
-    justifyContent: "center",
     fontSize: 30,
+    textAlign: "center",
   },
-  subtitle: {
-    fontSize: 18,
+  lockdownCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    padding: 16,
+    borderRadius: 12,
+    gap: 12,
   },
-  left_info: {
-    margin: 16,
-    maxWidth: 25
-  }, bubble: {
-    borderColor: 'black',
-    borderWidth: 1 ,
+  lockdownInfo: {
+    flex: 1,
+    gap: 2,
+  },
+  lockdownTitle: {
+    fontSize: 16,
+    fontWeight: "bold",
+  },
+  lockdownButton: {
+    paddingVertical: 8,
+    paddingHorizontal: 16,
+    borderRadius: 8,
+  },
+  list: {
+    flex: 1,
+  },
+  bubble: {
     paddingHorizontal: 16,
     paddingVertical: 8,
-    borderRadius:20,
-    marginBottom:5
-  }
-  
+    borderRadius: 20,
+    marginBottom: 5,
+  },
 });
