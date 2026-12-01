@@ -168,11 +168,12 @@ export default function NotificationsTab() {
         repeats: reminders.repeating,
         list: reminders.repeatList
       }).from(reminders).where(eq(reminders.id, id));
-    setName(storedInfo?.name);
-    setMonthDate(storedInfo?.date);
-    setSelectedTime(storedInfo?.time);
-    setRepeat(storedInfo?.repeats);
-    resetList(storedInfo?.list);
+      const info = storedInfo!;
+    setName(info.name);
+    setMonthDate(info.date);
+    setSelectedTime(info.time);
+    setRepeat(info.repeats);
+    resetList(info.list);
     setID(id);
   }
   async function editItem(id: number) {
