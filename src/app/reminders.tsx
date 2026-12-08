@@ -6,9 +6,9 @@ import * as Notifications from "expo-notifications";
 import { reset } from "expo-router/build/react-navigation/routers/CommonActions";
 import { useEffect, useState } from "react";
 import {
-  Alert,
   Button,
   Dimensions,
+  Image,
   KeyboardAvoidingView,
   Pressable,
   ScrollView,
@@ -21,6 +21,7 @@ import Animated, { LinearTransition } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ListItem } from "@/components/list-item";
 import ThemedModal from "@/components/modal";
+import { cancelReminderNotifications, setNotification } from "@/components/notifications";
 import { ThemedTextInput } from "@/components/text-input";
 import { ThemedText } from "@/components/themed-text";
 import { ThemedView } from "@/components/themed-view";
@@ -31,33 +32,9 @@ import { useTheme } from "../constants/theme";
 
 //Key Variables
 const { width, height } = Dimensions.get("window");
-const DEFAULT_REMINDER: NewReminder = {
-  name: "TEST1",
-  date: new Date(),
-  weekday: 0,
-  time: new Date(),
-  repeating: false,
-  repeatList: [],
-};
-
-/**
-function getCurrDate() {
-  //create a new date object to store the current time
-  //these will be used to set the saved reminders time value
-  const curr = new Date();
-  curr_month: curr.getMonth();
-  //getting the date (1-31) allows a reminder to be set on a specific day when not repeating and is easier i think
-  curr_date: curr.getDate();
-  //these 3 will be needed for determining when reminders are shown and reset.
-  curr_day: curr.getDay();
-  curr_hour: curr.getHours();
-  curr_min: curr.getMinutes();
-} */
-
-/*function checkRepetition() {}*/
 
 //current time values should be moved to a different function
-function CreateReminder(
+async function CreateReminder(
   name: string,
   date: Date,
   weekday: number,
@@ -65,10 +42,9 @@ function CreateReminder(
   repeating: boolean,
   repeatList: boolean[],
 ) {
-  //this function should control the popup view for entering info
-  //main page or app should wait for
-  new Reminder_class(name, date, weekday, time, repeating, repeatList);
-
+  //create notification id's to be stored in DB
+  const idList = await setNotification(name, date, time, repeating, repeatList);
+  //create reminder object
   const added_reminder: NewReminder = {
     name: name,
     date: date,
@@ -76,34 +52,11 @@ function CreateReminder(
     time: time,
     repeating: repeating,
     repeatList: repeatList,
+    idList: idList,
   };
 
+  //add reminder object to database
   storeRem(added_reminder);
-}
-
-class Reminder_class {
-  name: string;
-  date: Date;
-  weekday: number;
-  time: Date;
-  repeats: boolean;
-  rep_list: boolean[];
-
-  constructor(
-    name: string,
-    date: Date,
-    weekday: number,
-    time: Date,
-    repeating: boolean,
-    repeatList: boolean[],
-  ) {
-    this.name = name;
-    this.date = date;
-    this.weekday = weekday;
-    this.time = time;
-    this.repeats = repeating;
-    this.rep_list = repeatList;
-  }
 }
 
 async function storeRem(reminder: NewReminder) {
@@ -112,18 +65,14 @@ async function storeRem(reminder: NewReminder) {
   } catch (error) {
     console.error(error);
   }
+  return;
 }
-/*
-Notifications.setNotificationHandler({
-  handleNotification: async () => ({
-    shouldShowAlert: true,
-    shouldPlaySound: true,
-    shouldSetBadge: false,
-  }),
-});
-*/
 
 async function clearRemList() {
+  const clearList = await db.select({ idList: reminders.idList }).from(reminders);
+  for (let i = 0; i < clearList.length; i++) {
+    await cancelReminderNotifications(clearList[i]?.idList);
+  }
   try {
     await db.delete(reminders).where(isNotNull(reminders.id));
   } catch (error) {
@@ -131,17 +80,52 @@ async function clearRemList() {
   }
 }
 
-function checkNum(text: string, min: number, max: number) {
-  text = text.replace(/[^0-9]/g, "");
-  let val = Number(text);
-  val = val > max ? max : val;
-  val = val < min ? min : val;
-  return String(val);
+function repString(rem: Reminder){
+  let days = "";
+  
+  if (rem.repeatList[0]){
+    days = "Sun";
+  }
+  if (rem.repeatList[1]){
+    days = `${days} Mon`;
+  }
+  if (rem.repeatList[2]){
+    days = `${days} Tue`;
+  }
+  if (rem.repeatList[3]){
+    days = `${days} Wed`;
+  }
+  if (rem.repeatList[4]){
+    days = `${days} Thu`;
+  }
+  if (rem.repeatList[5]){
+    days = `${days} Fri`;
+  }
+  if (rem.repeatList[6]){
+    days = `${days} Sat`;
+  }
+  
+  return days;
+}
+
+
+async function clearRemItem(reminder: Reminder) {
+  const clearList = await db
+    .select({ idList: reminders.idList })
+    .from(reminders)
+    .where(eq(reminders.id, reminder.id));
+  for (let i = 0; i < clearList.length; i++) {
+    await cancelReminderNotifications(clearList[i]?.idList);
+  }
+  try {
+    await db.delete(reminders).where(eq(reminders.id, reminder.id));
+  } catch (error) {
+    console.error(error);
+  }
 }
 
 export default function NotificationsTab() {
   //main function output to the screen
-  const [newRem, setNewRem] = useState<NewReminder>(DEFAULT_REMINDER);
   const { data: notifList } = useLiveQuery(
     db.select().from(reminders).orderBy(asc(reminders.date)),
   );
@@ -151,24 +135,25 @@ export default function NotificationsTab() {
   const [editID, setID] = useState(0);
   const [repeats, setRepeat] = useState(false);
   const [repeatList, resetList] = useState(Array(7).fill(false));
-  const [popup, setPopup] = useState(false);
   const [name, setName] = useState("");
   const [selectedTime, setSelectedTime] = useState(curr);
-  const [course, setCourse] = useState("");
   const [monthDate, setMonthDate] = useState(curr);
   const [modalVisible, setModalVisible] = useState(false);
   const [dateVisible, setDateVisible] = useState(false);
   const [clockVisible, setClockVisible] = useState(false);
   //used to get an existing reminders info from the db and store it in local variables
   async function getItemInfo(id: number) {
-    const [storedInfo] = await db.select
-      ({ name: reminders.name, 
-        date: reminders.date, 
+    const [storedInfo] = await db
+      .select({
+        name: reminders.name,
+        date: reminders.date,
         time: reminders.time,
         repeats: reminders.repeating,
-        list: reminders.repeatList
-      }).from(reminders).where(eq(reminders.id, id));
-      const info = storedInfo!;
+        list: reminders.repeatList,
+      })
+      .from(reminders)
+      .where(eq(reminders.id, id));
+    const info = storedInfo!;
     setName(info.name);
     setMonthDate(info.date);
     setSelectedTime(info.time);
@@ -177,78 +162,78 @@ export default function NotificationsTab() {
     setID(id);
   }
   async function editItem(id: number) {
+    //get current list of notification ids
+    const [deleteIDs] = await db
+      .select({ idList: reminders.idList })
+      .from(reminders)
+      .where(eq(reminders.id, id));
+    //remove the scheduled notifications
+    cancelReminderNotifications(deleteIDs?.idList);
+    //create new ids based on the updated info
+    const newIDs = await setNotification(name, monthDate, selectedTime, repeats, repeatList);
+    //update the rest of the db row
     await db
       .update(reminders)
       .set({
-        name: name, date: monthDate, time: selectedTime, repeating: repeats, repeatList: repeatList
-      }).where(eq(reminders.id, id));
+        name: name,
+        date: monthDate,
+        time: selectedTime,
+        repeating: repeats,
+        repeatList: repeatList,
+        idList: newIDs,
+      })
+      .where(eq(reminders.id, id));
   }
-  /*
-  useEffect(() => {
-    // 2. Request permissions on component mount
-    registerForPushNotificationsAsync();
-  }, []);
 
-  async function registerForPushNotificationsAsync() {
-    const { status: existingStatus } = await Notifications.getPermissionsAsync();
-    let finalStatus = existingStatus;
-
-    if (existingStatus !== "granted") {
-      const { status } = await Notifications.requestPermissionsAsync();
-      finalStatus = status;
-    }
-
-    if (finalStatus !== "granted") {
-      Alert.alert("Permission required", "Failed to get push token for notifications!");
-      return;
-    }
-  }*/
   return (
+    /**button that clears all reminders from the database */
     <ThemedView style={[styles.container, { backgroundColor: theme.background }]}>
-      {!popup && (
-        <ThemedView style={styles.resetButton}>
-          <Pressable
-            //what happens when the button is pressed
-            onPress={() => {
-              clearRemList();
-            }}
-            //determines look of the button
-            style={({ pressed }) => [styles.button, { backgroundColor: theme.primary, paddingVertical: 16}]}
-          >
-            {({ pressed }) => <Text style={styles.buttonText}>Clear ALL</Text>}
-          </Pressable>
-        </ThemedView>
-      )}
-      {/**dissapear when adding */}
-      {!popup && (
-        <ThemedView style={styles.createButton}>
-          <Pressable
-            //what happens when the button is pressed
-            onPress={() => {
-              setSaveMode("new");
-              setModalVisible(true);
-            }}
-            //determines look of the button
-            style={({ pressed }) => [styles.button, { backgroundColor: theme.primary, paddingVertical: 16}]}
-          >
-            {({ pressed }) => <Text style={styles.buttonText}>+  New Reminder</Text>}
-          </Pressable>
-        </ThemedView>
-      )}
+      <ThemedView style={styles.resetButton}>
+        <Pressable
+          //what happens when the button is pressed
+          onPress={() => {
+            clearRemList();
+          }}
+          //determines look of the button
+          style={({ pressed }) => [
+            styles.button,
+            { backgroundColor: theme.primary, paddingVertical: 16 },
+          ]}
+        >
+          {({ pressed }) => <Text style={styles.buttonText}>Clear ALL</Text>}
+        </Pressable>
+      </ThemedView>
+      {/**button on bottom right that opens modal */}
+      <ThemedView style={styles.createButton}>
+        <Pressable
+          //what happens when the button is pressed
+          onPress={() => {
+            setSaveMode("new");
+            setModalVisible(true);
+          }}
+          //determines look of the button
+          style={({ pressed }) => [
+            styles.button,
+            { backgroundColor: theme.primary, paddingVertical: 16 },
+          ]}
+        >
+          {({ pressed }) => <Text style={styles.buttonText}>+ New Reminder</Text>}
+        </Pressable>
+      </ThemedView>
 
-      {/**reworking popup to match format of other tabs */}
+      {/**modal to set details for the reminder */}
 
       <ThemedModal
         visible={modalVisible}
         title="Create Reminder"
         onClose={() => setModalVisible(false)}
         onSave={() => {
-          if (saveMode === "new"){
+          if (saveMode === "new") {
             // Save the new reminder to the database
             const weekday = monthDate.getDay();
             //creates a reminder class object locally, and adds reminder to the database
             CreateReminder(name, monthDate, weekday, selectedTime, repeats, repeatList);
-          } else{
+          } else {
             editItem(editID);
           }
           setName("");
@@ -332,7 +317,7 @@ export default function NotificationsTab() {
               onPress={() => (repeatList[0] = !repeatList[0])}
               style={({ pressed }) => [
                 styles.roundButton,
-                { backgroundColor: pressed || repeatList[0] ? "green" : theme.backgroundSelected},
+                { backgroundColor: pressed || repeatList[0] ? "green" : theme.backgroundSelected },
               ]}
             >
               <Text style={[styles.roundButton, { color: theme.text }]}>Sun</Text>
@@ -364,7 +349,11 @@ export default function NotificationsTab() {
                 styles.roundButton,
 
                 //apply borders to all buttons
-                { backgroundColor: pressed || repeatList[3] ? "green" : theme.backgroundSelected, borderColor: "black", borderWidth: 2 },
+                {
+                  backgroundColor: pressed || repeatList[3] ? "green" : theme.backgroundSelected,
+                  borderColor: "black",
+                  borderWidth: 2,
+                },
               ]}
             >
               <Text style={[styles.roundButton, { color: theme.text }]}>Wed</Text>
@@ -437,6 +426,7 @@ export default function NotificationsTab() {
         itemLayoutAnimation={LinearTransition.delay(50)}
         contentContainerStyle={{
           paddingTop: useSafeAreaInsets().top + 10,
+          paddingBottom: useSafeAreaInsets().bottom + 10,
           paddingHorizontal: 16,
           gap: 8,
         }}
@@ -444,13 +434,30 @@ export default function NotificationsTab() {
         renderItem={({ item }) => (
           <ListItem
             title={item.name}
-            subtitle={`${item.date.getMonth() + 1}/${(item.date).getDate()}\n${item.time.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", hour12: true })}`}
+            subtitle={`${item.date.getMonth() + 1}/${(item.date).getDate()}, ${repString(item)}\n${item.time.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", hour12: true })}`}
             //on press of the big item should allow editing
-            onPress={() => {getItemInfo(item.id);
+            onPress={() => {
+              getItemInfo(item.id);
               setSaveMode("edit");
               setModalVisible(true);
             }}
             //should have a trash/dismiss check
+            trailing={
+              <Pressable
+                //what happens when the button is pressed
+                onPress={() => {
+                  clearRemItem(item);
+                }}
+                //determines look of the button
+                style={({ pressed }) => [
+                  styles.button,
+                  { backgroundColor: theme.primary, paddingVertical: 8 },
+                ]}
+              >
+                {({ pressed }) => <Text style={styles.buttonText}>Delete</Text>}
+              </Pressable>
+            }
+            
           />
         )}
       ></Animated.FlatList>

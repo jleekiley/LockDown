@@ -1,0 +1,1 @@
+ALTER TABLE `reminders` ADD `idList` text DEFAULT '[]' NOT NULL;

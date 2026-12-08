@@ -1,19 +1,9 @@
 import { migrate } from "drizzle-orm/expo-sqlite/migrator";
-import {
-  DarkTheme,
-  DefaultTheme,
-  SplashScreen,
-  ThemeProvider,
-} from "expo-router";
+import * as Notifications from "expo-notifications";
+import { DarkTheme, DefaultTheme, SplashScreen, ThemeProvider } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { useEffect, useState } from "react";
-import {
-  Alert,
-  DevSettings,
-  Pressable,
-  StyleSheet,
-  useColorScheme,
-} from "react-native";
+import { Alert, DevSettings, Pressable, StyleSheet, useColorScheme } from "react-native";
 import migrations from "@/../drizzle/migrations";
 import AppTabs from "@/components/app-tabs";
 import { ThemedText } from "@/components/themed-text";
@@ -21,6 +11,15 @@ import { ThemedView } from "@/components/themed-view";
 import { db, resetDatabase } from "@/db/client";
 
 SplashScreen.preventAutoHideAsync();
+
+Notifications.setNotificationHandler({
+  handleNotification: async () => ({
+    shouldShowBanner: true,
+    shouldShowList: true,
+    shouldPlaySound: true,
+    shouldSetBadge: false,
+  }),
+});
 
 function getErrorMessage(err: unknown): string {
   if (err instanceof Error) {
@@ -30,11 +29,7 @@ function getErrorMessage(err: unknown): string {
       if (current instanceof Error) {
         causeMessage = current.message;
         current = current.cause;
-      } else if (
-        typeof current === "object" &&
-        current !== null &&
-        "message" in current
-      ) {
+      } else if (typeof current === "object" && current !== null && "message" in current) {
         causeMessage = String((current as { message: unknown }).message);
         break;
       } else {
@@ -114,13 +109,9 @@ export default function RootLayout() {
   if (error) {
     return (
       <ThemedView style={styles.errorContainer}>
-        <ThemedText style={styles.errorText}>
-          Migration error: {error.message}
-        </ThemedText>
+        <ThemedText style={styles.errorText}>Migration error: {error.message}</ThemedText>
         <Pressable style={styles.deleteButton} onPress={handleDeleteDatabase}>
-          <ThemedText style={styles.deleteButtonText}>
-            Delete Database
-          </ThemedText>
+          <ThemedText style={styles.deleteButtonText}>Delete Database</ThemedText>
         </Pressable>
       </ThemedView>
     );

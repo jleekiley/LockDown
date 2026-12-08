@@ -26,6 +26,7 @@ export const reminders = sqliteTable("reminders", {
   time: int({ mode: "timestamp_ms" }).notNull(),
   repeating: int({ mode: "boolean" }).notNull().default(false),
   repeatList: text({ mode: "json" }).$type<boolean[]>().notNull().default([]),
+  idList: text({ mode: "json" }).$type<string[]>().notNull().default([]),
 });
 
 export const blockedApps = sqliteTable("blocked_apps", {

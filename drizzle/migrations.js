@@ -10,6 +10,7 @@ import m0006 from './20261108221159_classy_wither/migration.sql';
 import m0007 from './20261112022121_fixed_carmella_unuscione/migration.sql';
 import m0008 from './20261117211558_polite_black_bolt/migration.sql';
 import m0009 from './20261130182058_happy_ozymandias/migration.sql';
+import m0010 from './20261202020042_uneven_professor_monster/migration.sql';
 
   export default {
     migrations: {
@@ -22,7 +23,8 @@ import m0009 from './20261130182058_happy_ozymandias/migration.sql';
 "20261108221159_classy_wither": m0006,
 "20261112022121_fixed_carmella_unuscione": m0007,
 "20261117211558_polite_black_bolt": m0008,
-"20261130182058_happy_ozymandias": m0009
+"20261130182058_happy_ozymandias": m0009,
+"20261202020042_uneven_professor_monster": m0010
 }
   }
   
