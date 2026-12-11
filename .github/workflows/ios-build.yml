@@ -22,7 +22,7 @@ on:
       IOS_DEV_CERT_BASE64:
         required: true
       IOS_DEV_CERT_PASSWORD:
-        required: true
+        required: false
       IOS_DEV_PROVISION_PROFILE_BASE64:
         required: true
   workflow_dispatch:
@@ -62,8 +62,8 @@ jobs:
     steps:
       - name: Check signing secrets
         run: |
-          if [ -z "${{ secrets.IOS_DEV_CERT_BASE64 }}" ] || [ -z "${{ secrets.IOS_DEV_CERT_PASSWORD }}" ] || [ -z "${{ secrets.IOS_DEV_PROVISION_PROFILE_BASE64 }}" ]; then
-            echo "Missing one or more required secrets: IOS_DEV_CERT_BASE64, IOS_DEV_CERT_PASSWORD, IOS_DEV_PROVISION_PROFILE_BASE64"
+          if [ -z "${{ secrets.IOS_DEV_CERT_BASE64 }}" ] || [ -z "${{ secrets.IOS_DEV_PROVISION_PROFILE_BASE64 }}" ]; then
+            echo "Missing one or more required secrets: IOS_DEV_CERT_BASE64, IOS_DEV_PROVISION_PROFILE_BASE64"
             exit 1
           fi
 
