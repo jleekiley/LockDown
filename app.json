@@ -9,7 +9,10 @@
     "userInterfaceStyle": "automatic",
     "ios": {
       "icon": "./assets/expo.icon",
-      "bundleIdentifier": "com.lockdown.app"
+      "bundleIdentifier": "io.github.jleekiley.lockdown",
+      "entitlements": {
+        "com.apple.developer.family-controls": true
+      }
     },
     "android": {
       "package": "com.lockdown.app",
@@ -43,6 +46,12 @@
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
+    },
+    "extra": {
+      "router": {},
+      "eas": {
+        "projectId": "a05bf8b8-b817-4ed7-a5fb-fe5fa3bbd6d5"
+      }
     }
   }
 }
