@@ -4,7 +4,7 @@ import { asc, eq } from "drizzle-orm";
 import { useLiveQuery } from "drizzle-orm/expo-sqlite";
 import { Checkbox } from "expo-checkbox";
 import { useMemo, useState } from "react";
-import { Button, StyleSheet, View } from "react-native";
+import { Button, Image, Pressable, StyleSheet, View } from "react-native";
 import { SelectList } from "react-native-dropdown-select-list";
 import Animated, { LinearTransition } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -17,6 +17,7 @@ import { useTheme } from "@/constants/theme";
 import { db } from "@/db/client";
 import type { Assignment, NewAssignment } from "@/db/schema";
 import { assignments } from "@/db/schema";
+import { CreateReminder } from "./reminders";
 
 export default function Assignments() {
   const INITIAL_ASSIGNMENT: NewAssignment = {
@@ -75,10 +76,7 @@ export default function Assignments() {
     }
   };
 
-  const parentByID = useMemo(
-    () => new Map(tasksList?.map((t) => [t.id, t]) ?? []),
-    [tasksList],
-  );
+  const parentByID = useMemo(() => new Map(tasksList?.map((t) => [t.id, t]) ?? []), [tasksList]);
 
   return (
     <ThemedView style={[styles.container, { paddingTop: insets.top }]}>
@@ -126,19 +124,23 @@ export default function Assignments() {
           />
           {/* Button to pull up Assignment Time Input */}
           <Button
-            title={newDT.time.toLocaleTimeString("en-US",{second: undefined, hour12: true, timeZoneName: undefined})|| "Set Due Time"}
+            title={
+              newDT.time.toLocaleTimeString("en-US", {
+                second: undefined,
+                hour12: true,
+                timeZoneName: undefined,
+              }) || "Set Due Time"
+            }
             onPress={() => setTimeVisible(true)}
           />
         </View>
-        <ThemedText>
-          Required By:
-        </ThemedText>
+        <ThemedText>Required By:</ThemedText>
         <SelectList
           setSelected={(key: string) => {
-            if(key === ""){
+            if (key === "") {
               key = "none";
             }
-            if(key !== "none"){
+            if (key !== "none") {
               setNewTask((prev) => ({
                 ...prev,
                 parentTaskId: Number.parseInt(key, 10),
@@ -151,7 +153,7 @@ export default function Assignments() {
           ]}
           save="key"
           onSelect={(key?: string) => {
-            if(key && key !== "none"){
+            if (key && key !== "none") {
               setNewTask((prev) => ({
                 ...prev,
                 parentTaskId: Number.parseInt(key, 10),
@@ -214,7 +216,7 @@ export default function Assignments() {
         renderItem={({ item }) => (
           <ListItem
             title={item.title}
-            subtitle={`${item.description}\nDue: ${item.dueDate ? new Date(item.dueDate).toLocaleString() : "No due date"}${item.parentTaskId != null ? `\nRequired By: ${(parentByID.get(item.parentTaskId))?.title}` : ``}`}
+            subtitle={`${item.description}\nDue: ${item.dueDate ? new Date(item.dueDate).toLocaleString() : "No due date"}${item.parentTaskId != null ? `\nRequired By: ${parentByID.get(item.parentTaskId)?.title}` : ``}`}
             strikethrough={item.complete}
             onPress={() => {}}
             leading={
@@ -223,6 +225,33 @@ export default function Assignments() {
                 onValueChange={() => toggleTask(item)}
                 color={item.complete ? theme.primary : undefined}
               />
+            }
+            trailing={
+              <Pressable
+                //what happens when the button is pressed
+                onPress={() => {
+                  //create a reminder element for the day before at the same time
+                  const dayBefore = new Date(item.dueDate!.getTime() - (24 * 60 * 60 * 1000));
+                  CreateReminder(`${item.title} Due Tomorrow`, dayBefore, dayBefore.getDay(), dayBefore,false, []);
+
+                }}
+                accessibilityRole="button"
+                accessibilityLabel={`Set reminder for ${item.title}`}
+                //determines look of the button
+                style={({ pressed }) => [
+                  styles.button,
+                  {
+                    backgroundColor: theme.primary,
+                    paddingVertical: 8,
+                    opacity: pressed ? 0.6 : 1,
+                  },
+]}
+              >
+                <Image
+                  source={require("../../assets/images/tabIcons/bell-icon.png")}
+                  style={[styles.bellIcon, { tintColor: theme.onPrimary }]}
+                />
+              </Pressable>
             }
           />
         )}
@@ -248,5 +277,14 @@ const styles = StyleSheet.create({
   strikethrough: {
     textDecorationLine: "line-through",
     opacity: 0.5,
+  },
+  button: {
+    paddingVertical: 12,
+    paddingHorizontal: 24,
+    borderRadius: 8,
+  },
+  bellIcon: {
+    width: 24,
+    height: 24,
   },
 });

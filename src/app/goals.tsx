@@ -57,8 +57,6 @@ export default function Index() {
       return;
     }
 
-    console.log("handling save of goal: ", newGoal);
-
     await addGoal({
       title: newGoal.title.trim(),
       description: newGoal.description?.trim() || null,

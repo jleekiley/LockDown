@@ -1,21 +1,11 @@
 import DateTimePicker from "@expo/ui/community/datetime-picker";
-import { asc, desc, eq, isNotNull, Name } from "drizzle-orm";
+import { asc, eq, isNotNull} from "drizzle-orm";
 import { useLiveQuery } from "drizzle-orm/expo-sqlite";
-import { Checkbox } from "expo-checkbox";
-import * as Notifications from "expo-notifications";
-import { reset } from "expo-router/build/react-navigation/routers/CommonActions";
-import { useEffect, useState } from "react";
+import {useState } from "react";
 import {
-  Button,
-  Dimensions,
-  Image,
-  KeyboardAvoidingView,
   Pressable,
-  ScrollView,
   StyleSheet,
   Text,
-  TextInput,
-  View,
 } from "react-native";
 import Animated, { LinearTransition } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -30,11 +20,8 @@ import type { NewReminder, Reminder } from "@/db/schema";
 import { reminders } from "@/db/schema";
 import { useTheme } from "../constants/theme";
 
-//Key Variables
-const { width, height } = Dimensions.get("window");
-
-//current time values should be moved to a different function
-async function CreateReminder(
+//function to add notifications for and store newly created reminders to the db
+export async function CreateReminder(
   name: string,
   date: Date,
   weekday: number,
@@ -68,6 +55,7 @@ async function storeRem(reminder: NewReminder) {
   return;
 }
 
+//clears the entire database of reminders, as well as all their queued notifications
 async function clearRemList() {
   const clearList = await db.select({ idList: reminders.idList }).from(reminders);
   for (let i = 0; i < clearList.length; i++) {
@@ -79,7 +67,7 @@ async function clearRemList() {
     console.error(error);
   }
 }
-
+//creates the string displaying what days a reminder will repeat on 
 function repString(rem: Reminder){
   let days = "";
   
@@ -103,12 +91,11 @@ function repString(rem: Reminder){
   }
   if (rem.repeatList[6]){
     days = `${days} Sat`;
-  }
-  
+  } 
   return days;
 }
 
-
+//removes one specified reminder from the database and clears its queued notifications
 async function clearRemItem(reminder: Reminder) {
   const clearList = await db
     .select({ idList: reminders.idList })
@@ -123,7 +110,7 @@ async function clearRemItem(reminder: Reminder) {
     console.error(error);
   }
 }
-
+//main function for displaying screen elements and performing main tasks of the page
 export default function NotificationsTab() {
   //main function output to the screen
   const { data: notifList } = useLiveQuery(
@@ -141,7 +128,8 @@ export default function NotificationsTab() {
   const [modalVisible, setModalVisible] = useState(false);
   const [dateVisible, setDateVisible] = useState(false);
   const [clockVisible, setClockVisible] = useState(false);
-  //used to get an existing reminders info from the db and store it in local variables
+  //used to get an existing reminders info from the db and store it in local variables, allowing it to be edited
+  //used when tapping on a reminder in the flatlist
   async function getItemInfo(id: number) {
     const [storedInfo] = await db
       .select({
@@ -161,6 +149,8 @@ export default function NotificationsTab() {
     resetList(info.list);
     setID(id);
   }
+  
+  //updates the db with new info at the specified id, used when editing an existing reminder and pressing save to close the modal
   async function editItem(id: number) {
     //get current list of notification ids
     const [deleteIDs] = await db
@@ -197,7 +187,7 @@ export default function NotificationsTab() {
           //determines look of the button
           style={({ pressed }) => [
             styles.button,
-            { backgroundColor: theme.primary, paddingVertical: 16 },
+            { backgroundColor: theme.primary, paddingVertical: 16, opacity: pressed ? 0.6 : 1 },
           ]}
         >
           {({ pressed }) => <Text style={styles.buttonText}>Clear ALL</Text>}
@@ -214,7 +204,7 @@ export default function NotificationsTab() {
           //determines look of the button
           style={({ pressed }) => [
             styles.button,
-            { backgroundColor: theme.primary, paddingVertical: 16 },
+            { backgroundColor: theme.primary, paddingVertical: 16, opacity: pressed ? 0.6 : 1 },
           ]}
         >
           {({ pressed }) => <Text style={styles.buttonText}>+ New Reminder</Text>}
@@ -222,20 +212,30 @@ export default function NotificationsTab() {
       </ThemedView>
 
       {/**modal to set details for the reminder */}
-
       <ThemedModal
         visible={modalVisible}
         title="Create Reminder"
-        onClose={() => setModalVisible(false)}
+        onClose={() => {
+          //reset variables and mark modal as closed when 
+          //pressing x to close and not save
+          setModalVisible(false);
+          setName("");
+          setMonthDate(curr);
+          setSelectedTime(curr);
+          setRepeat(false);
+          resetList(Array(7).fill(false));
+          setModalVisible(false);
+        }}
         onSave={() => {
           if (saveMode === "new") {
-            // Save the new reminder to the database
+            //creates a new reminder element to add to the database
             const weekday = monthDate.getDay();
-            //creates a reminder class object locally, and adds reminder to the database
             CreateReminder(name, monthDate, weekday, selectedTime, repeats, repeatList);
           } else {
+            //edit the existing item instead of making a new one
             editItem(editID);
           }
+          //reset variables to defaults when 'save' is tapped and the modal closes
           setName("");
           setMonthDate(curr);
           setSelectedTime(curr);
@@ -265,7 +265,7 @@ export default function NotificationsTab() {
             onPress={() => {
               setDateVisible(true);
             }}
-            style={({ pressed }) => [styles.button, { backgroundColor: theme.primary }]}
+            style={({ pressed }) => [styles.button, { backgroundColor: theme.primary, opacity: pressed ? 0.6 : 1, }]}
           >
             {({ pressed }) => (
               <Text style={styles.buttonText}>
@@ -278,7 +278,7 @@ export default function NotificationsTab() {
             onPress={() => {
               setClockVisible(true);
             }}
-            style={({ pressed }) => [styles.button, { backgroundColor: theme.primary }]}
+            style={({ pressed }) => [styles.button, { backgroundColor: theme.primary, opacity: pressed ? 0.6 : 1, }]}
           >
             {({ pressed }) => (
               <Text style={styles.buttonText}>
@@ -317,7 +317,9 @@ export default function NotificationsTab() {
               onPress={() => (repeatList[0] = !repeatList[0])}
               style={({ pressed }) => [
                 styles.roundButton,
-                { backgroundColor: pressed || repeatList[0] ? "green" : theme.backgroundSelected },
+                { backgroundColor: pressed || repeatList[0] ? "green" : theme.backgroundSelected, borderColor: "black",
+                  borderWidth: 2,
+                  opacity: pressed ? 0.6 : 1, },
               ]}
             >
               <Text style={[styles.roundButton, { color: theme.text }]}>Sun</Text>
@@ -327,7 +329,9 @@ export default function NotificationsTab() {
               onPress={() => (repeatList[1] = !repeatList[1])}
               style={({ pressed }) => [
                 styles.roundButton,
-                { backgroundColor: pressed || repeatList[1] ? "green" : theme.backgroundSelected },
+                { backgroundColor: pressed || repeatList[1] ? "green" : theme.backgroundSelected, borderColor: "black",
+                  borderWidth: 2,
+                  opacity: pressed ? 0.6 : 1, },
               ]}
             >
               <Text style={[styles.roundButton, { color: theme.text }]}>Mon</Text>
@@ -337,7 +341,9 @@ export default function NotificationsTab() {
               onPress={() => (repeatList[2] = !repeatList[2])}
               style={({ pressed }) => [
                 styles.roundButton,
-                { backgroundColor: pressed || repeatList[2] ? "green" : theme.backgroundSelected },
+                { backgroundColor: pressed || repeatList[2] ? "green" : theme.backgroundSelected, borderColor: "black",
+                  borderWidth: 2,
+                  opacity: pressed ? 0.6 : 1, },
               ]}
             >
               <Text style={[styles.roundButton, { color: theme.text }]}>Tue</Text>
@@ -353,6 +359,7 @@ export default function NotificationsTab() {
                   backgroundColor: pressed || repeatList[3] ? "green" : theme.backgroundSelected,
                   borderColor: "black",
                   borderWidth: 2,
+                  opacity: pressed ? 0.6 : 1,
                 },
               ]}
             >
@@ -363,7 +370,8 @@ export default function NotificationsTab() {
               onPress={() => (repeatList[4] = !repeatList[4])}
               style={({ pressed }) => [
                 styles.roundButton,
-                { backgroundColor: pressed || repeatList[4] ? "green" : theme.backgroundSelected },
+                { backgroundColor: pressed || repeatList[4] ? "green" : theme.backgroundSelected, borderColor: "black",
+                  borderWidth: 2, opacity: pressed ? 0.6 : 1, },
               ]}
             >
               <Text style={[styles.roundButton, { color: theme.text }]}>Thu</Text>
@@ -373,7 +381,8 @@ export default function NotificationsTab() {
               onPress={() => (repeatList[5] = !repeatList[5])}
               style={({ pressed }) => [
                 styles.roundButton,
-                { backgroundColor: pressed || repeatList[5] ? "green" : theme.backgroundSelected },
+                { backgroundColor: pressed || repeatList[5] ? "green" : theme.backgroundSelected, borderColor: "black",
+                  borderWidth: 2, opacity: pressed ? 0.6 : 1, },
               ]}
             >
               <Text style={[styles.roundButton, { color: theme.text }]}>Fri</Text>
@@ -383,14 +392,16 @@ export default function NotificationsTab() {
               onPress={() => (repeatList[6] = !repeatList[6])}
               style={({ pressed }) => [
                 styles.roundButton,
-                { backgroundColor: pressed || repeatList[6] ? "green" : theme.backgroundSelected },
+                { backgroundColor: pressed || repeatList[6] ? "green" : theme.backgroundSelected, borderColor: "black",
+                  borderWidth: 2, opacity: pressed ? 0.6 : 1, },
               ]}
             >
               <Text style={[styles.roundButton, { color: theme.text }]}>Sat</Text>
             </Pressable>
           </ThemedView>
         )}
-        {/* Reminder Time Input */}
+
+        {/* Reminder Time Setting Input */}
         {clockVisible && (
           <DateTimePicker
             mode="time"
@@ -405,6 +416,7 @@ export default function NotificationsTab() {
             positiveButton={{ label: "Set" }}
           />
         )}
+        {/* Reminder Date Setting Input */}
         {dateVisible && (
           <DateTimePicker
             mode="date"
@@ -419,10 +431,10 @@ export default function NotificationsTab() {
         )}
       </ThemedModal>
 
-      {/* List of reminders (from db) */}
+      {/* Shown List of reminders (from db) */}
       <Animated.FlatList
         data={notifList}
-        keyExtractor={(item: Reminder) => item.name}
+        keyExtractor={(item: Reminder) => item.id.toString()}
         itemLayoutAnimation={LinearTransition.delay(50)}
         contentContainerStyle={{
           paddingTop: useSafeAreaInsets().top + 10,
@@ -434,14 +446,14 @@ export default function NotificationsTab() {
         renderItem={({ item }) => (
           <ListItem
             title={item.name}
-            subtitle={`${item.date.getMonth() + 1}/${(item.date).getDate()}, ${repString(item)}\n${item.time.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", hour12: true })}`}
+            subtitle={`${item.date.getMonth() + 1}/${(item.date).getDate()} ${repString(item)}\n${item.time.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", hour12: true })}`}
             //on press of the big item should allow editing
             onPress={() => {
               getItemInfo(item.id);
               setSaveMode("edit");
               setModalVisible(true);
             }}
-            //should have a trash/dismiss check
+            //should have a trash/dismiss button
             trailing={
               <Pressable
                 //what happens when the button is pressed
@@ -451,7 +463,7 @@ export default function NotificationsTab() {
                 //determines look of the button
                 style={({ pressed }) => [
                   styles.button,
-                  { backgroundColor: theme.primary, paddingVertical: 8 },
+                  { backgroundColor: theme.primary, paddingVertical: 8 ,opacity: pressed ? 0.6 : 1,},
                 ]}
               >
                 {({ pressed }) => <Text style={styles.buttonText}>Delete</Text>}
@@ -471,38 +483,6 @@ const styles = StyleSheet.create({
     flex: 1, // Fills the entire screen
     // Centers items vertically
   },
-  popup: {
-    width: width * 0.95,
-    position: "relative",
-    backgroundColor: "white",
-    flexDirection: "column",
-    alignItems: "center",
-    justifyContent: "center",
-    aspectRatio: 4 / 3,
-    fontSize: 16,
-    borderWidth: 3,
-    borderColor: "green",
-    borderRadius: 10,
-  },
-  rowPop: {
-    flex: 1,
-    position: "relative",
-    backgroundColor: "white",
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    aspectRatio: 4 / 3,
-    fontSize: 16,
-    minWidth: "100%",
-  },
-  heading: {
-    fontSize: 24,
-    fontWeight: "bold",
-    marginBottom: 20,
-  },
-  text: {
-    fontSize: 16,
-  },
   button: {
     paddingVertical: 12,
     paddingHorizontal: 24,
@@ -512,12 +492,6 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
     paddingHorizontal: 6,
     borderRadius: 100,
-  },
-  closeButton: {
-    position: "absolute",
-    top: 10,
-    right: 10,
-    zIndex: 10,
   },
   buttonText: {
     color: "#fff",
@@ -529,13 +503,6 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "flex-start",
     columnGap: 4,
-  },
-  defaultText: {
-    height: 40,
-    padding: 10,
-    marginHorizontal: 8,
-    marginVertical: 10,
-    borderWidth: 1,
   },
   createButton: {
     position: "absolute",

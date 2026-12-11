@@ -1,11 +1,4 @@
-import { useLiveQuery } from "drizzle-orm/expo-sqlite";
-import Constants from "expo-constants";
 import * as Notifications from "expo-notifications";
-import { useEffect, useState } from "react";
-import { Button, Platform, Text, View } from "react-native";
-import { db } from "@/db/client";
-import type { NewReminder, Reminder } from "@/db/schema";
-import { reminders } from "@/db/schema";
 
 
 
