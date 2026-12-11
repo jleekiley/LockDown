@@ -14,6 +14,7 @@ on:
 jobs:
   build-ios-dev:
     uses: ./.github/workflows/ios-build.yml
+    secrets: inherit
     with:
       configuration: "Debug"
       artifact_name: LockDown-ios-dev-ipa

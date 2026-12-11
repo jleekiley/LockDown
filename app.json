@@ -9,7 +9,10 @@
     "userInterfaceStyle": "automatic",
     "ios": {
       "icon": "./assets/expo.icon",
-      "bundleIdentifier": "io.github.jleekiley.lockdown"
+      "bundleIdentifier": "io.github.jleekiley.lockdown",
+      "entitlements": {
+        "com.apple.developer.family-controls": true
+      }
     },
     "android": {
       "package": "com.lockdown.app",

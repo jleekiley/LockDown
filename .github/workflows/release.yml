@@ -18,6 +18,7 @@ jobs:
 
   build-ios:
     uses: ./.github/workflows/ios-build.yml
+    secrets: inherit
     with:
       configuration: ${{ contains(github.ref_name, '-dev') && 'Debug' || 'Release' }}
       ipa_filename: LockDown-${{ github.ref_name }}-ios-${{ contains(github.ref_name, '-dev') && 'dev' || 'release' }}.ipa
