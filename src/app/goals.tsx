@@ -8,6 +8,7 @@ import Animated, { LinearTransition } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ListItem } from "@/components/list-item";
 import ThemedModal from "@/components/modal";
+import { TabScreenView } from "@/components/tab-screen-view";
 import { ThemedTextInput } from "@/components/text-input";
 import { ThemedText } from "@/components/themed-text";
 import { ThemedView } from "@/components/themed-view";
@@ -65,17 +66,18 @@ export default function Index() {
   };
 
   return (
-    <ThemedView style={styles.container}>
-      <Animated.FlatList
-        data={goalsList}
-        keyExtractor={(item: Goal) => item.id.toString()}
-        itemLayoutAnimation={LinearTransition.delay(50)}
-        contentContainerStyle={{
-          paddingTop: insets.top + 10,
-          paddingBottom: 10,
-          paddingHorizontal: 16,
-          gap: 8,
-        }}
+    <TabScreenView>
+      <ThemedView style={styles.container}>
+        <Animated.FlatList
+          data={goalsList}
+          keyExtractor={(item: Goal) => item.id.toString()}
+          itemLayoutAnimation={LinearTransition.delay(50)}
+          contentContainerStyle={{
+            paddingTop: insets.top + 10,
+            paddingBottom: 88,
+            paddingHorizontal: 16,
+            gap: 8,
+          }}
         ListEmptyComponent={<ThemedText style={{}}>No goals found.</ThemedText>}
         renderItem={({ item }) => (
           <ListItem
@@ -129,7 +131,8 @@ export default function Index() {
           }}
         />
       </ThemedModal>
-    </ThemedView>
+      </ThemedView>
+    </TabScreenView>
   );
 }
 

@@ -7,6 +7,7 @@ import Animated, { LinearTransition } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import BlockerModal from "@/components/blocker-modal";
 import { ListItem } from "@/components/list-item";
+import { TabScreenView } from "@/components/tab-screen-view";
 import { ThemedText } from "@/components/themed-text";
 import { ThemedView } from "@/components/themed-view";
 import { useTheme } from "@/constants/theme";
@@ -90,7 +91,8 @@ export default function Index() {
   };
 
   return (
-    <ThemedView style={[styles.container, { paddingTop: insets.top + 10 }]}>
+    <TabScreenView>
+      <ThemedView style={[styles.container, { paddingTop: insets.top + 10 }]}>
       <ThemedText style={styles.title}>Welcome to Lockdown</ThemedText>
 
       <ThemedView type="backgroundElement" style={styles.lockdownCard}>
@@ -149,6 +151,7 @@ export default function Index() {
           data={goallist}
           keyExtractor={(item: Goal) => item.id.toString()}
           itemLayoutAnimation={LinearTransition.delay(50)}
+          contentContainerStyle={styles.goalsListContent}
           ListEmptyComponent={<ThemedText>No goals found.</ThemedText>}
           renderItem={({ item }) => (
             <ListItem
@@ -173,7 +176,8 @@ export default function Index() {
           }
         }}
       />
-    </ThemedView>
+      </ThemedView>
+    </TabScreenView>
   );
 }
 
@@ -210,6 +214,9 @@ const styles = StyleSheet.create({
   },
   list: {
     flex: 1,
+  },
+  goalsListContent: {
+    paddingBottom: 16,
   },
   bubble: {
     paddingHorizontal: 16,

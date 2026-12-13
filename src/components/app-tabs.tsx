@@ -10,43 +10,44 @@ export default function AppTabs() {
       backgroundColor={theme.backgroundElement}
       indicatorColor={theme.backgroundSelected}
       rippleColor={theme.tap}
+      disableTransparentOnScrollEdge
+      iconColor={{
+        default: theme.textSecondary,
+        selected: theme.primary,
+      }}
       labelStyle={{
         default: { color: theme.textSecondary },
         selected: { color: theme.text },
       }}
     >
-      <NativeTabs.Trigger name="index">
+      <NativeTabs.Trigger name="index" disableAutomaticContentInsets>
         <NativeTabs.Trigger.Label>Home</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon
+          sf={{ default: "house", selected: "house.fill" }}
           md="home"
-          renderingMode="template"
           selectedColor={theme.primary}
         />
       </NativeTabs.Trigger>
 
-      <NativeTabs.Trigger name="goals">
+      <NativeTabs.Trigger name="goals" disableAutomaticContentInsets>
         <NativeTabs.Trigger.Label>Goals</NativeTabs.Trigger.Label>
-        <NativeTabs.Trigger.Icon
-          md="target"
-          renderingMode="template"
-          selectedColor={theme.primary}
-        />
+        <NativeTabs.Trigger.Icon sf="target" md="target" selectedColor={theme.primary} />
       </NativeTabs.Trigger>
 
-      <NativeTabs.Trigger name="assignments">
+      <NativeTabs.Trigger name="assignments" disableAutomaticContentInsets>
         <NativeTabs.Trigger.Label>Assignments</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon
+          sf={{ default: "list.clipboard", selected: "list.clipboard.fill" }}
           md="assignment"
-          renderingMode="template"
           selectedColor={theme.primary}
         />
       </NativeTabs.Trigger>
 
-      <NativeTabs.Trigger name="reminders">
+      <NativeTabs.Trigger name="reminders" disableAutomaticContentInsets>
         <NativeTabs.Trigger.Label>Reminders</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon
-          md={"notifications"}
-          renderingMode="template"
+          sf={{ default: "bell", selected: "bell.fill" }}
+          md="notifications"
           selectedColor={theme.primary}
         />
       </NativeTabs.Trigger>

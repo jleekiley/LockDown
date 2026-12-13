@@ -12,6 +12,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ListItem } from "@/components/list-item";
 import ThemedModal from "@/components/modal";
 import { cancelReminderNotifications, setNotification } from "@/components/notifications";
+import { TabScreenView } from "@/components/tab-screen-view";
 import { ThemedTextInput } from "@/components/text-input";
 import { ThemedText } from "@/components/themed-text";
 import { ThemedView } from "@/components/themed-view";
@@ -118,6 +119,7 @@ export default function NotificationsTab() {
   );
   const [saveMode, setSaveMode] = useState("new");
   const curr = new Date();
+  const insets = useSafeAreaInsets();
   const theme = useTheme();
   const [editID, setID] = useState(0);
   const [repeats, setRepeat] = useState(false);
@@ -177,7 +179,8 @@ export default function NotificationsTab() {
 
   return (
     /**button that clears all reminders from the database */
-    <ThemedView style={[styles.container, { backgroundColor: theme.background }]}>
+    <TabScreenView>
+      <ThemedView style={[styles.container, { backgroundColor: theme.background }]}>
       <ThemedView style={styles.resetButton}>
         <Pressable
           //what happens when the button is pressed
@@ -437,8 +440,8 @@ export default function NotificationsTab() {
         keyExtractor={(item: Reminder) => item.id.toString()}
         itemLayoutAnimation={LinearTransition.delay(50)}
         contentContainerStyle={{
-          paddingTop: useSafeAreaInsets().top + 10,
-          paddingBottom: useSafeAreaInsets().bottom + 10,
+          paddingTop: insets.top + 10,
+          paddingBottom: 88,
           paddingHorizontal: 16,
           gap: 8,
         }}
@@ -473,7 +476,8 @@ export default function NotificationsTab() {
           />
         )}
       ></Animated.FlatList>
-    </ThemedView>
+      </ThemedView>
+    </TabScreenView>
   );
 }
 
