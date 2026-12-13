@@ -230,9 +230,18 @@ export default function Assignments() {
               <Pressable
                 //what happens when the button is pressed
                 onPress={() => {
+                  //only adds reminders if they havent alrady passed
                   //create a reminder element for the day before at the same time
-                  const dayBefore = new Date(item.dueDate!.getTime() - (24 * 60 * 60 * 1000));
-                  CreateReminder(`${item.title} Due Tomorrow`, dayBefore, dayBefore.getDay(), dayBefore,false, []);
+                  let dayBefore = new Date(item.dueDate!.getTime() - (24 * 60 * 60 * 1000));
+                  //if its not day of the reminder
+                  if (dayBefore > new Date()){
+                    CreateReminder(`${item.title} Due Tomorrow`, dayBefore, dayBefore.getDay(), dayBefore,false, []);
+                  }
+                  //create a reminder for the day its due but 10 minutes before
+                  dayBefore = new Date(item.dueDate!.getTime() - (10 * 60 * 1000));
+                  if (dayBefore > new Date()){
+                    CreateReminder(`${item.title} Due Soon`, dayBefore, dayBefore.getDay(), dayBefore,false, []);
+                  }
 
                 }}
                 accessibilityRole="button"
