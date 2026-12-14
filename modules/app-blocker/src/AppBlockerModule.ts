@@ -11,6 +11,8 @@ declare class AppBlockerModule extends NativeModule {
   stopLockdown(): void;
   isLockdownActive(): boolean;
   getInstalledApps(): Promise<InstalledApp[]>;
+  hasFamilyControlsPermission(): boolean;
+  requestFamilyControlsPermission(): Promise<boolean>;
 }
 
 export default requireNativeModule<AppBlockerModule>("AppBlocker");

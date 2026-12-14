@@ -43,9 +43,8 @@ class AppBlockerModule : Module() {
 
         Function("startLockdown") {
             appContext.reactContext?.let { context ->
-                if (
-                    AppBlockerService.hasUsagePermission(context) &&
-                    Settings.canDrawOverlays(context)
+                if (AppBlockerService.hasUsagePermission(context) &&
+                                Settings.canDrawOverlays(context)
                 ) {
                     AppBlockerService.start(context)
                 }
@@ -53,59 +52,57 @@ class AppBlockerModule : Module() {
         }
 
         Function("stopLockdown") {
-            appContext.reactContext?.let { context ->
-                AppBlockerService.stop(context)
-            }
+            appContext.reactContext?.let { context -> AppBlockerService.stop(context) }
         }
 
-        Function("isLockdownActive") {
-            AppBlockerService.isRunning
-        }
+        Function("isLockdownActive") { AppBlockerService.isRunning }
+
+        // iOS-specific functions
+        Function("hasFamilyControlsPermission") { false }
+        AsyncFunction("requestFamilyControlsPermission") { false }
 
         AsyncFunction("getInstalledApps") {
-            val context = appContext.reactContext ?: return@AsyncFunction emptyList<Map<String, String>>()
+            val context =
+                    appContext.reactContext ?: return@AsyncFunction emptyList<Map<String, String>>()
             val pm = context.packageManager
 
-            val launcherIntent = Intent(Intent.ACTION_MAIN, null).apply {
-                addCategory(Intent.CATEGORY_LAUNCHER)
-            }
+            val launcherIntent =
+                    Intent(Intent.ACTION_MAIN, null).apply { addCategory(Intent.CATEGORY_LAUNCHER) }
 
-            val resolveInfos = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                pm.queryIntentActivities(
-                    launcherIntent,
-                    PackageManager.ResolveInfoFlags.of(0L)
-                )
-            } else {
-                @Suppress("DEPRECATION")
-                pm.queryIntentActivities(launcherIntent, 0)
-            }
+            val resolveInfos =
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        pm.queryIntentActivities(
+                                launcherIntent,
+                                PackageManager.ResolveInfoFlags.of(0L)
+                        )
+                    } else {
+                        @Suppress("DEPRECATION") pm.queryIntentActivities(launcherIntent, 0)
+                    }
 
             val seenPackages = HashSet<String>()
-            resolveInfos.mapNotNull { resolveInfo ->
-                val packageName = resolveInfo.activityInfo?.packageName ?: return@mapNotNull null
-                if (packageName == context.packageName || !seenPackages.add(packageName)) {
-                    return@mapNotNull null
-                }
-                val appName = resolveInfo.loadLabel(pm)?.toString() ?: packageName
-                mapOf(
-                    "packageName" to packageName,
-                    "appName" to appName
-                )
-            }
-                .sortedBy { it["appName"]?.lowercase() }
+            resolveInfos
+                    .mapNotNull { resolveInfo ->
+                        val packageName =
+                                resolveInfo.activityInfo?.packageName ?: return@mapNotNull null
+                        if (packageName == context.packageName || !seenPackages.add(packageName)) {
+                            return@mapNotNull null
+                        }
+                        val appName = resolveInfo.loadLabel(pm)?.toString() ?: packageName
+                        mapOf("packageName" to packageName, "appName" to appName)
+                    }
+                    .sortedBy { it["appName"]?.lowercase() }
         }
     }
 
     private fun openSettingsScreen(context: Context, action: String) {
-        val packageIntent = Intent(action, Uri.parse("package:${context.packageName}")).apply {
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        }
+        val packageIntent =
+                Intent(action, Uri.parse("package:${context.packageName}")).apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
         try {
             context.startActivity(packageIntent)
         } catch (e: Exception) {
-            val fallbackIntent = Intent(action).apply {
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            }
+            val fallbackIntent = Intent(action).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
             context.startActivity(fallbackIntent)
         }
     }

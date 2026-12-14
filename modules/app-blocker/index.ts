@@ -39,4 +39,12 @@ export function getInstalledApps(): Promise<InstalledApp[]> {
   return AppBlockerModule.getInstalledApps();
 }
 
+export function hasFamilyControlsPermission(): boolean {
+  return AppBlockerModule.hasFamilyControlsPermission();
+}
+
+export function requestFamilyControlsPermission(): Promise<boolean> {
+  return AppBlockerModule.requestFamilyControlsPermission();
+}
+
 export default AppBlockerModule;

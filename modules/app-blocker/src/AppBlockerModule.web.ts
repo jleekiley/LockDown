@@ -19,6 +19,12 @@ class AppBlockerModule extends NativeModule<Record<string, never>> {
   async getInstalledApps(): Promise<InstalledApp[]> {
     return [];
   }
+  hasFamilyControlsPermission(): boolean {
+    return false;
+  }
+  async requestFamilyControlsPermission(): Promise<boolean> {
+    return false;
+  }
 }
 
 export default registerWebModule(AppBlockerModule, "AppBlockerModule");

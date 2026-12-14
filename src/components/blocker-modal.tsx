@@ -23,9 +23,11 @@ import { blockedApps } from "@/db/schema";
 import type { InstalledApp } from "@/modules/app-blocker";
 import {
   getInstalledApps,
+  hasFamilyControlsPermission,
   hasOverlayPermission,
   hasUsagePermission,
   isLockdownActive,
+  requestFamilyControlsPermission,
   requestOverlayPermission,
   requestUsagePermission,
   setBlockedApps,
@@ -41,11 +43,13 @@ interface BlockerModalProps {
 export default function BlockerModal({ visible, onClose }: BlockerModalProps) {
   const theme = useTheme();
   const isAndroid = Platform.OS === "android";
+  const isIOS = Platform.OS === "ios";
   const { data: blockedAppsList } = useLiveQuery(db.select().from(blockedApps));
 
   const [usageGranted, setUsageGranted] = useState(false);
   const [overlayGranted, setOverlayGranted] = useState(false);
   const [notificationGranted, setNotificationGranted] = useState(true);
+  const [familyControlsGranted, setFamilyControlsGranted] = useState(false);
   const [lockdownActive, setLockdownActive] = useState(false);
   const [installedApps, setInstalledApps] = useState<InstalledApp[]>([]);
   const [loadingApps, setLoadingApps] = useState(false);
@@ -60,16 +64,20 @@ export default function BlockerModal({ visible, onClose }: BlockerModalProps) {
   const enabledPackageList = Array.from(enabledPackages);
 
   useEffect(() => {
-    if (!isAndroid || !visible) {
+    if ((!isAndroid && !isIOS) || !visible) {
       return;
     }
 
     const checkStatus = async () => {
-      setUsageGranted(hasUsagePermission());
-      setOverlayGranted(hasOverlayPermission());
-      setLockdownActive(isLockdownActive());
-      const { granted } = await Notifications.getPermissionsAsync();
-      setNotificationGranted(granted);
+      if (isAndroid) {
+        setUsageGranted(hasUsagePermission());
+        setOverlayGranted(hasOverlayPermission());
+        setLockdownActive(isLockdownActive());
+        const { granted } = await Notifications.getPermissionsAsync();
+        setNotificationGranted(granted);
+      } else if (isIOS) {
+        setFamilyControlsGranted(hasFamilyControlsPermission());
+      }
     };
 
     checkStatus();
@@ -83,7 +91,7 @@ export default function BlockerModal({ visible, onClose }: BlockerModalProps) {
     return () => {
       subscription.remove();
     };
-  }, [isAndroid, visible]);
+  }, [isAndroid, isIOS, visible]);
 
   useEffect(() => {
     if (!isAndroid || !visible || installedApps.length > 0) {
@@ -186,6 +194,19 @@ export default function BlockerModal({ visible, onClose }: BlockerModalProps) {
     setLockdownActive(true);
   };
 
+  const handleRequestFamilyControls = async () => {
+    try {
+      const granted = await requestFamilyControlsPermission();
+      setFamilyControlsGranted(granted);
+    } catch (error) {
+      console.error("Failed to request Screen Time authorization:", error);
+      Alert.alert(
+        "Authorization Failed",
+        "Could not enable Screen Time access. Make sure the app is signed with the Family Controls entitlement.",
+      );
+    }
+  };
+
   const query = searchQuery.trim().toLowerCase();
   const filteredApps = query
     ? installedApps.filter(
@@ -205,9 +226,25 @@ export default function BlockerModal({ visible, onClose }: BlockerModalProps) {
 
   return (
     <ThemedModal visible={visible} title="Lockdown Mode" onClose={onClose}>
-      {!isAndroid ? (
+      {isIOS ? (
+        <ThemedView style={styles.container}>
+          <ThemedView type="backgroundElement" style={styles.card}>
+            <ThemedText type="smallBold">Required Permissions</ThemedText>
+            <PermissionRow
+              label="Screen Time Access"
+              granted={familyControlsGranted}
+              onGrant={handleRequestFamilyControls}
+            />
+          </ThemedView>
+          <ThemedText type="small" themeColor="textSecondary">
+            {familyControlsGranted
+              ? "Screen Time access granted. App blocking on iOS is not implemented yet."
+              : "Grant Screen Time access to allow Lockdown Mode to manage app restrictions on iOS."}
+          </ThemedText>
+        </ThemedView>
+      ) : !isAndroid ? (
         <ThemedText themeColor="textSecondary">
-          App blocking is only available on Android devices.
+          App blocking is only available on Android and iOS devices.
         </ThemedText>
       ) : (
         <ThemedView style={styles.container}>

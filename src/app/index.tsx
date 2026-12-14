@@ -15,6 +15,7 @@ import { db } from "@/db/client";
 import type { Assignment, Goal } from "@/db/schema";
 import { assignments, blockedApps, goals } from "@/db/schema";
 import {
+  hasFamilyControlsPermission,
   hasOverlayPermission,
   hasUsagePermission,
   isLockdownActive,
@@ -27,6 +28,7 @@ export default function Index() {
   const insets = useSafeAreaInsets();
   const theme = useTheme();
   const isAndroid = Platform.OS === "android";
+  const isIOS = Platform.OS === "ios";
 
   const { data: goallist } = useLiveQuery(
     db.select().from(goals).orderBy(asc(goals.complete), desc(goals.title)),
@@ -40,6 +42,7 @@ export default function Index() {
   const { data: blockedAppsList } = useLiveQuery(db.select().from(blockedApps));
 
   const [lockdownActive, setLockdownActive] = useState(false);
+  const [familyControlsGranted, setFamilyControlsGranted] = useState(false);
   const [modalVisible, setModalVisible] = useState(false);
 
   const enabledPackages = (blockedAppsList ?? [])
@@ -47,22 +50,30 @@ export default function Index() {
     .map((row) => row.packageName);
 
   useEffect(() => {
-    if (!isAndroid) {
+    if (!isAndroid && !isIOS) {
       return;
     }
 
-    setLockdownActive(isLockdownActive());
+    const syncStatus = () => {
+      if (isAndroid) {
+        setLockdownActive(isLockdownActive());
+      } else if (isIOS) {
+        setFamilyControlsGranted(hasFamilyControlsPermission());
+      }
+    };
+
+    syncStatus();
 
     const subscription = AppState.addEventListener("change", (state) => {
       if (state === "active") {
-        setLockdownActive(isLockdownActive());
+        syncStatus();
       }
     });
 
     return () => {
       subscription.remove();
     };
-  }, [isAndroid]);
+  }, [isAndroid, isIOS]);
 
   const handleToggleLockdown = () => {
     if (!isAndroid) {
@@ -103,11 +114,15 @@ export default function Index() {
         >
           <ThemedText style={styles.lockdownTitle}>Lockdown Mode</ThemedText>
           <ThemedText type="small" themeColor="textSecondary">
-            {!isAndroid
-              ? "Not functional on iOS yet."
-              : lockdownActive
-                ? `Active • Blocking ${enabledPackages.length} app${enabledPackages.length === 1 ? "" : "s"}`
-                : `${enabledPackages.length} blocked app${enabledPackages.length === 1 ? "" : "s"} • Tap to configure`}
+            {isIOS
+              ? familyControlsGranted
+                ? "Screen Time access granted • Blocking not functional on iOS yet"
+                : "Screen Time access required • Tap to grant"
+              : !isAndroid
+                ? "Not functional on this platform yet."
+                : lockdownActive
+                  ? `Active • Blocking ${enabledPackages.length} app${enabledPackages.length === 1 ? "" : "s"}`
+                  : `${enabledPackages.length} blocked app${enabledPackages.length === 1 ? "" : "s"} • Tap to configure`}
           </ThemedText>
         </Pressable>
         {isAndroid && (
@@ -173,6 +188,8 @@ export default function Index() {
           setModalVisible(false);
           if (isAndroid) {
             setLockdownActive(isLockdownActive());
+          } else if (isIOS) {
+            setFamilyControlsGranted(hasFamilyControlsPermission());
           }
         }}
       />
