@@ -56,7 +56,7 @@ export default function AppTabs() {
         <NativeTabs.Trigger.Label>Achievements</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon
           sf={{ default: "crown", selected: "crown.fill" }}
-          md="notifications"
+          md="crown"
           selectedColor={theme.primary}
         />
       </NativeTabs.Trigger>
