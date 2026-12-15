@@ -1,5 +1,5 @@
 import { useLiveQuery } from "drizzle-orm/expo-sqlite";
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { TabScreenView } from "@/components/tab-screen-view";
 import { ThemedText } from "@/components/themed-text";
@@ -56,8 +56,8 @@ export default function Achievements() {
 
     return(
       <View>
-        <Text>{description}</Text>
-        <Text>{g}/{bm}</Text>
+        <ThemedText>{description}</ThemedText>
+        <ThemedText>{g}/{bm}</ThemedText>
       </View>
     );
   }
