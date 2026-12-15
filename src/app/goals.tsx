@@ -1,11 +1,11 @@
 import { asc, desc, eq } from "drizzle-orm";
 import { useLiveQuery } from "drizzle-orm/expo-sqlite";
 import Checkbox from "expo-checkbox";
-import { SymbolView } from "expo-symbols";
 import { useState } from "react";
-import { Pressable, StyleSheet, TextInput } from "react-native";
+import { StyleSheet } from "react-native";
 import Animated, { LinearTransition } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Fab } from "@/components/fab";
 import { ListItem } from "@/components/list-item";
 import ThemedModal from "@/components/modal";
 import { TabScreenView } from "@/components/tab-screen-view";
@@ -95,19 +95,7 @@ export default function Index() {
           ></ListItem>
         )}
       ></Animated.FlatList>
-      <Pressable
-        onPress={() => setModalVisible(true)}
-        style={[styles.newGoal, { backgroundColor: theme.primary }]}
-      >
-        <SymbolView
-          name={{ ios: "plus", android: "add", web: "add" }}
-          size={24}
-          tintColor={theme.onPrimary}
-        ></SymbolView>
-        <ThemedText type={"smallBold"} style={{ color: theme.onPrimary }}>
-          New Goal
-        </ThemedText>
-      </Pressable>
+      <Fab label="New Goal" onPress={() => setModalVisible(true)} />
       <ThemedModal
         visible={modalVisible}
         title="Add a goal"
@@ -164,17 +152,6 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: "bold",
     lineHeight: 16,
-  },
-  newGoal: {
-    position: "absolute",
-    bottom: 16,
-    right: 16,
-    height: 56,
-    borderRadius: 16,
-    paddingHorizontal: 16,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
   },
   textContainer: {
     flex: 1,
