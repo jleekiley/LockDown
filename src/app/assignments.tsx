@@ -8,6 +8,7 @@ import { Button, Image, Pressable, StyleSheet, View } from "react-native";
 import { SelectList } from "react-native-dropdown-select-list";
 import Animated, { LinearTransition } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Fab } from "@/components/fab";
 import { ListItem } from "@/components/list-item";
 import ThemedModal from "@/components/modal";
 import { TabScreenView } from "@/components/tab-screen-view";
@@ -202,17 +203,6 @@ export default function Assignments() {
         </ThemedModal>
         <ThemedView style={styles.container2}>
           <ThemedText>Active Assignments</ThemedText>
-          {/* Button for adding assignments (Triggers Modal Popup) */}
-          <Button
-            onPress={() => {
-              setNewTask(INITIAL_ASSIGNMENT);
-              setNewDT(INITIAL_DT);
-              setModalVisible(true);
-            }}
-            title="add +"
-            color={theme.primary}
-            accessibilityLabel="add an assignment"
-          />
         </ThemedView>
         {/* List of assignments (from db) */}
         <Animated.FlatList
@@ -221,7 +211,7 @@ export default function Assignments() {
           itemLayoutAnimation={LinearTransition.delay(50)}
           contentContainerStyle={{
             paddingTop: 10,
-            paddingBottom: 16,
+            paddingBottom: 88,
             paddingHorizontal: 16,
             gap: 8,
           }}
@@ -294,6 +284,15 @@ export default function Assignments() {
               }
             />
           )}
+        />
+        <Fab
+          label="New Assignment"
+          accessibilityLabel="add an assignment"
+          onPress={() => {
+            setNewTask(INITIAL_ASSIGNMENT);
+            setNewDT(INITIAL_DT);
+            setModalVisible(true);
+          }}
         />
       </ThemedView>
     </TabScreenView>

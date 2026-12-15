@@ -9,6 +9,7 @@ import {
 } from "react-native";
 import Animated, { LinearTransition } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Fab } from "@/components/fab";
 import { ListItem } from "@/components/list-item";
 import ThemedModal from "@/components/modal";
 import { cancelReminderNotifications, setNotification } from "@/components/notifications";
@@ -181,38 +182,21 @@ export default function NotificationsTab() {
     /**button that clears all reminders from the database */
     <TabScreenView>
       <ThemedView style={[styles.container, { backgroundColor: theme.background }]}>
-      <ThemedView style={styles.resetButton}>
-        <Pressable
-          //what happens when the button is pressed
-          onPress={() => {
-            clearRemList();
-          }}
-          //determines look of the button
-          style={({ pressed }) => [
-            styles.button,
-            { backgroundColor: theme.primary, paddingVertical: 16, opacity: pressed ? 0.6 : 1 },
-          ]}
-        >
-          {({ pressed }) => <Text style={styles.buttonText}>Clear ALL</Text>}
-        </Pressable>
-      </ThemedView>
-      {/**button on bottom right that opens modal */}
-      <ThemedView style={styles.createButton}>
-        <Pressable
-          //what happens when the button is pressed
-          onPress={() => {
-            setSaveMode("new");
-            setModalVisible(true);
-          }}
-          //determines look of the button
-          style={({ pressed }) => [
-            styles.button,
-            { backgroundColor: theme.primary, paddingVertical: 16, opacity: pressed ? 0.6 : 1 },
-          ]}
-        >
-          {({ pressed }) => <Text style={styles.buttonText}>+ New Reminder</Text>}
-        </Pressable>
-      </ThemedView>
+      <Fab
+        label="Clear All"
+        icon={{ ios: "trash", android: "delete", web: "delete" }}
+        position="left"
+        onPress={() => {
+          clearRemList();
+        }}
+      />
+      <Fab
+        label="New Reminder"
+        onPress={() => {
+          setSaveMode("new");
+          setModalVisible(true);
+        }}
+      />
 
       {/**modal to set details for the reminder */}
       <ThemedModal
@@ -507,21 +491,5 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "flex-start",
     columnGap: 4,
-  },
-  createButton: {
-    position: "absolute",
-    bottom: 16,
-    right: 16,
-    height: 56,
-    borderRadius: 8,
-    zIndex: 10,
-  },
-  resetButton: {
-    position: "absolute",
-    bottom: 16,
-    left: 16,
-    height: 56,
-    borderRadius: 8,
-    zIndex: 10,
   },
 });
