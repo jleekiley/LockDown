@@ -51,6 +51,15 @@ export default function AppTabs() {
           selectedColor={theme.primary}
         />
       </NativeTabs.Trigger>
+
+      <NativeTabs.Trigger name="achievements" disableAutomaticContentInsets>
+        <NativeTabs.Trigger.Label>Achievements</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Icon
+          sf={{ default: "crown", selected: "crown.fill" }}
+          md="notifications"
+          selectedColor={theme.primary}
+        />
+      </NativeTabs.Trigger>
     </NativeTabs>
   );
 }
