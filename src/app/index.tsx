@@ -14,7 +14,10 @@ import { useTheme } from "@/constants/theme";
 import { db } from "@/db/client";
 import type { Assignment, Goal } from "@/db/schema";
 import { assignments, blockedApps, goals } from "@/db/schema";
+import type { SelectedItemsSummary } from "@/modules/app-blocker";
 import {
+  formatSelectedItemsSummary,
+  getSelectedItemsSummary,
   hasFamilyControlsPermission,
   hasOverlayPermission,
   hasUsagePermission,
@@ -43,6 +46,11 @@ export default function Index() {
 
   const [lockdownActive, setLockdownActive] = useState(false);
   const [familyControlsGranted, setFamilyControlsGranted] = useState(false);
+  const [iosSelection, setIosSelection] = useState<SelectedItemsSummary>({
+    appCount: 0,
+    categoryCount: 0,
+    domainCount: 0,
+  });
   const [modalVisible, setModalVisible] = useState(false);
 
   const enabledPackages = (blockedAppsList ?? [])
@@ -58,7 +66,9 @@ export default function Index() {
       if (isAndroid) {
         setLockdownActive(isLockdownActive());
       } else if (isIOS) {
+        setLockdownActive(isLockdownActive());
         setFamilyControlsGranted(hasFamilyControlsPermission());
+        setIosSelection(getSelectedItemsSummary());
       }
     };
 
@@ -76,6 +86,26 @@ export default function Index() {
   }, [isAndroid, isIOS]);
 
   const handleToggleLockdown = () => {
+    if (isIOS) {
+      if (lockdownActive) {
+        stopLockdown();
+        setLockdownActive(false);
+        return;
+      }
+
+      const summary = getSelectedItemsSummary();
+      setIosSelection(summary);
+      const totalSelected = summary.appCount + summary.categoryCount + summary.domainCount;
+      if (!hasFamilyControlsPermission() || totalSelected === 0) {
+        setModalVisible(true);
+        return;
+      }
+
+      startLockdown();
+      setLockdownActive(isLockdownActive());
+      return;
+    }
+
     if (!isAndroid) {
       setModalVisible(true);
       return;
@@ -115,9 +145,11 @@ export default function Index() {
           <ThemedText style={styles.lockdownTitle}>Lockdown Mode</ThemedText>
           <ThemedText type="small" themeColor="textSecondary">
             {isIOS
-              ? familyControlsGranted
-                ? "Screen Time access granted • Blocking not functional on iOS yet"
-                : "Screen Time access required • Tap to grant"
+              ? !familyControlsGranted
+                ? "Screen Time access required • Tap to grant"
+                : lockdownActive
+                  ? `Active • Blocking ${formatSelectedItemsSummary(iosSelection)}`
+                  : `${formatSelectedItemsSummary(iosSelection)} selected • Tap to configure`
               : !isAndroid
                 ? "Not functional on this platform yet."
                 : lockdownActive
@@ -125,7 +157,7 @@ export default function Index() {
                   : `${enabledPackages.length} blocked app${enabledPackages.length === 1 ? "" : "s"} • Tap to configure`}
           </ThemedText>
         </Pressable>
-        {isAndroid && (
+        {(isAndroid || isIOS) && (
           <Pressable
             onPress={handleToggleLockdown}
             hitSlop={8}
@@ -189,7 +221,9 @@ export default function Index() {
           if (isAndroid) {
             setLockdownActive(isLockdownActive());
           } else if (isIOS) {
+            setLockdownActive(isLockdownActive());
             setFamilyControlsGranted(hasFamilyControlsPermission());
+            setIosSelection(getSelectedItemsSummary());
           }
         }}
       />

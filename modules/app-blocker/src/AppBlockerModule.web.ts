@@ -1,5 +1,11 @@
 import { NativeModule, registerWebModule } from "expo";
-import type { InstalledApp } from "./AppBlocker.types";
+import type { InstalledApp, SelectedItemsSummary } from "./AppBlocker.types";
+
+const EMPTY_SUMMARY: SelectedItemsSummary = {
+  appCount: 0,
+  categoryCount: 0,
+  domainCount: 0,
+};
 
 class AppBlockerModule extends NativeModule<Record<string, never>> {
   hasUsagePermission(): boolean {
@@ -24,6 +30,12 @@ class AppBlockerModule extends NativeModule<Record<string, never>> {
   }
   async requestFamilyControlsPermission(): Promise<boolean> {
     return false;
+  }
+  getSelectedItemsSummary(): SelectedItemsSummary {
+    return EMPTY_SUMMARY;
+  }
+  async presentAppPicker(): Promise<SelectedItemsSummary> {
+    return EMPTY_SUMMARY;
   }
 }
 

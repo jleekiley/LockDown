@@ -60,6 +60,20 @@ class AppBlockerModule : Module() {
         // iOS-specific functions
         Function("hasFamilyControlsPermission") { false }
         AsyncFunction("requestFamilyControlsPermission") { false }
+        Function("getSelectedItemsSummary") {
+            mapOf(
+                    "appCount" to 0,
+                    "categoryCount" to 0,
+                    "domainCount" to 0
+            )
+        }
+        AsyncFunction("presentAppPicker") {
+            mapOf(
+                    "appCount" to 0,
+                    "categoryCount" to 0,
+                    "domainCount" to 0
+            )
+        }
 
         AsyncFunction("getInstalledApps") {
             val context =

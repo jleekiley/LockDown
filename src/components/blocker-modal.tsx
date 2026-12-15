@@ -20,13 +20,16 @@ import { ThemedView } from "@/components/themed-view";
 import { useTheme } from "@/constants/theme";
 import { db } from "@/db/client";
 import { blockedApps } from "@/db/schema";
-import type { InstalledApp } from "@/modules/app-blocker";
+import type { InstalledApp, SelectedItemsSummary } from "@/modules/app-blocker";
 import {
+  formatSelectedItemsSummary,
   getInstalledApps,
+  getSelectedItemsSummary,
   hasFamilyControlsPermission,
   hasOverlayPermission,
   hasUsagePermission,
   isLockdownActive,
+  presentAppPicker,
   requestFamilyControlsPermission,
   requestOverlayPermission,
   requestUsagePermission,
@@ -50,6 +53,11 @@ export default function BlockerModal({ visible, onClose }: BlockerModalProps) {
   const [overlayGranted, setOverlayGranted] = useState(false);
   const [notificationGranted, setNotificationGranted] = useState(true);
   const [familyControlsGranted, setFamilyControlsGranted] = useState(false);
+  const [iosSelection, setIosSelection] = useState<SelectedItemsSummary>({
+    appCount: 0,
+    categoryCount: 0,
+    domainCount: 0,
+  });
   const [lockdownActive, setLockdownActive] = useState(false);
   const [installedApps, setInstalledApps] = useState<InstalledApp[]>([]);
   const [loadingApps, setLoadingApps] = useState(false);
@@ -69,14 +77,15 @@ export default function BlockerModal({ visible, onClose }: BlockerModalProps) {
     }
 
     const checkStatus = async () => {
+      setLockdownActive(isLockdownActive());
       if (isAndroid) {
         setUsageGranted(hasUsagePermission());
         setOverlayGranted(hasOverlayPermission());
-        setLockdownActive(isLockdownActive());
         const { granted } = await Notifications.getPermissionsAsync();
         setNotificationGranted(granted);
       } else if (isIOS) {
         setFamilyControlsGranted(hasFamilyControlsPermission());
+        setIosSelection(getSelectedItemsSummary());
       }
     };
 
@@ -207,6 +216,56 @@ export default function BlockerModal({ visible, onClose }: BlockerModalProps) {
     }
   };
 
+  const handleOpenIosPicker = async () => {
+    if (!hasFamilyControlsPermission()) {
+      Alert.alert(
+        "Permission Required",
+        "Grant Screen Time access before selecting apps to block.",
+      );
+      return;
+    }
+
+    try {
+      const summary = await presentAppPicker();
+      setIosSelection(summary);
+      setLockdownActive(isLockdownActive());
+    } catch (error) {
+      console.error("Failed to present app picker:", error);
+    }
+  };
+
+  const handleToggleIosLockdown = async () => {
+    if (lockdownActive) {
+      stopLockdown();
+      setLockdownActive(false);
+      return;
+    }
+
+    const currentPermission = hasFamilyControlsPermission();
+    setFamilyControlsGranted(currentPermission);
+    if (!currentPermission) {
+      Alert.alert(
+        "Permission Required",
+        "Grant Screen Time access before starting Lockdown Mode.",
+      );
+      return;
+    }
+
+    const summary = getSelectedItemsSummary();
+    setIosSelection(summary);
+    const totalSelected = summary.appCount + summary.categoryCount + summary.domainCount;
+    if (totalSelected === 0) {
+      Alert.alert(
+        "No Apps Selected",
+        "Select at least one app, category, or website to block first.",
+      );
+      return;
+    }
+
+    startLockdown();
+    setLockdownActive(isLockdownActive());
+  };
+
   const query = searchQuery.trim().toLowerCase();
   const filteredApps = query
     ? installedApps.filter(
@@ -229,18 +288,60 @@ export default function BlockerModal({ visible, onClose }: BlockerModalProps) {
       {isIOS ? (
         <ThemedView style={styles.container}>
           <ThemedView type="backgroundElement" style={styles.card}>
-            <ThemedText type="smallBold">Required Permissions</ThemedText>
-            <PermissionRow
-              label="Screen Time Access"
-              granted={familyControlsGranted}
-              onGrant={handleRequestFamilyControls}
-            />
+            <View style={styles.rowBetween}>
+              <View style={styles.textContainer}>
+                <ThemedText style={styles.cardTitle}>Lockdown Status</ThemedText>
+                <ThemedText type="small" themeColor="textSecondary">
+                  {lockdownActive
+                    ? `Active • Blocking ${formatSelectedItemsSummary(iosSelection)}`
+                    : `Inactive • ${formatSelectedItemsSummary(iosSelection)} selected`}
+                </ThemedText>
+              </View>
+              <Pressable
+                onPress={handleToggleIosLockdown}
+                style={[
+                  styles.actionButton,
+                  {
+                    backgroundColor: lockdownActive ? "#e53935" : theme.primary,
+                  },
+                ]}
+              >
+                <ThemedText type="smallBold" themeColor="onPrimary">
+                  {lockdownActive ? "Stop" : "Start"}
+                </ThemedText>
+              </Pressable>
+            </View>
           </ThemedView>
-          <ThemedText type="small" themeColor="textSecondary">
-            {familyControlsGranted
-              ? "Screen Time access granted. App blocking on iOS is not implemented yet."
-              : "Grant Screen Time access to allow Lockdown Mode to manage app restrictions on iOS."}
-          </ThemedText>
+
+          {!familyControlsGranted && (
+            <ThemedView type="backgroundElement" style={styles.card}>
+              <ThemedText type="smallBold">Required Permissions</ThemedText>
+              <PermissionRow
+                label="Screen Time Access"
+                granted={familyControlsGranted}
+                onGrant={handleRequestFamilyControls}
+              />
+            </ThemedView>
+          )}
+
+          <ThemedView type="backgroundElement" style={styles.card}>
+            <View style={styles.rowBetween}>
+              <View style={styles.textContainer}>
+                <ThemedText type="smallBold">Blocked Apps & Sites</ThemedText>
+                <ThemedText type="small" themeColor="textSecondary">
+                  {formatSelectedItemsSummary(iosSelection)} selected
+                </ThemedText>
+              </View>
+              <Pressable
+                onPress={handleOpenIosPicker}
+                style={[styles.grantButton, { backgroundColor: theme.primary }]}
+              >
+                <ThemedText type="smallBold" themeColor="onPrimary">
+                  Select Apps
+                </ThemedText>
+              </Pressable>
+            </View>
+          </ThemedView>
         </ThemedView>
       ) : !isAndroid ? (
         <ThemedText themeColor="textSecondary">
